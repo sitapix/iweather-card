@@ -1,5 +1,5 @@
 import { toned } from './tone.ts';
-import { type SpriteRect, cloudSlots, cloudAtlasWidth, cloudAtlasHeight, spriteRect } from './clouds.ts';
+import { type SpriteRect, cloudSlots, cloudAtlasWidth, cloudAtlasHeight, spriteRect, spriteSource } from './clouds.ts';
 import type { CloudArt, CloudFamily, Range } from './presets-data.ts';
 import { context2d, hash } from '../lib/canvas.ts';
 
@@ -192,80 +192,95 @@ const scaled = ({ left, top, width, height }: SpriteRect): SpriteRect => ({
   width: Math.max(1, Math.round((left + width) * FALLBACK_SCALE) - Math.round(left * FALLBACK_SCALE)),
   height: Math.max(1, Math.round((top + height) * FALLBACK_SCALE) - Math.round(top * FALLBACK_SCALE)),
 });
-export function lightWeights(light: Direction, flip = false): [plus: number[], minus: number[]] {
+function unitLight(light: Direction, flip: boolean): Direction {
   const [x, y, z] = light,
-    length = Math.hypot(x, y, z) || 1,
-    along = [(flip ? -x : x) / length, y / length, z / length];
+    length = Math.hypot(x, y, z) || 1;
+  return [(flip ? -x : x) / length, y / length, z / length];
+}
+export function lightWeights(light: Direction, flip = false): [plus: number[], minus: number[]] {
+  const along = unitLight(light, flip);
   return [along.map(v => Math.max(v, 0) ** 2), along.map(v => Math.max(-v, 0) ** 2)];
 }
+const weighted = ([red, green, blue, strength]: Tint) => [red * strength, green * strength, blue * strength] as const;
 // The same signed-axis response and ambient term serve GPU and cached 2D drawing.
 export class CloudAtlas {
   // Lit sprites kept, most recently used last. A sky draws from a few dozen; the
   // card raises the limit when many skies animate at once, or they evict each other.
   cache = new Map<string, HTMLCanvasElement>();
   limit = 160;
-  ready: Promise<boolean>;
   readonly urls: readonly string[];
   private planes: Planes | null = null;
-  private released: boolean;
-  private settle: (drawable: boolean) => void = () => {};
+  private released = true;
+  private settle: ((drawable: boolean) => void) | undefined;
+  ready = this.wait();
+  private wait(): Promise<boolean> {
+    return new Promise(resolve => {
+      this.settle = resolve;
+    });
+  }
   // `now` decodes the maps for the 2D drawing at once; without it they wait for restore().
   constructor(urls: readonly string[], { now = true } = {}) {
     this.urls = urls;
-    this.released = !now;
-    this.ready = new Promise(resolve => {
-      this.settle = resolve;
-    });
-    if (now) void this.load().then(this.settle);
+    if (now) this.restore();
   }
-  private async load(): Promise<boolean> {
+  private async load(ready: Promise<boolean>): Promise<boolean> {
     if (typeof createImageBitmap === 'undefined' || this.urls.length !== MAPS) return false;
+    let source: HTMLCanvasElement | undefined;
     try {
+      source = document.createElement('canvas');
       const width = Math.round(cloudAtlasWidth() * FALLBACK_SCALE),
         height = Math.round(cloudAtlasHeight() * FALLBACK_SCALE),
-        source = document.createElement('canvas'),
         maps: Uint8ClampedArray[] = [];
       source.width = width;
       source.height = height;
       const read = context2d(source, { willReadFrequently: true });
       for (const url of this.urls) {
         const map = await decode(url);
-        read.clearRect(0, 0, width, height);
-        read.drawImage(map, 0, 0, width, height);
-        map.close();
+        try {
+          // The GPU may already have recovered, even lost its context again, during this decode.
+          if (this.released || ready !== this.ready) return false;
+          read.clearRect(0, 0, width, height);
+          read.drawImage(map, 0, 0, width, height);
+        } finally {
+          map.close();
+        }
         const pixels = read.getImageData(0, 0, width, height).data,
           values = new Uint8ClampedArray(width * height);
         for (let i = 0; i < values.length; i++) values[i] = pixels[i * 4] ?? 0;
         maps.push(values);
       }
-      source.width = source.height = 0;
-      if (this.released) return false;
       this.planes = { maps, width };
       return true;
     } catch {
       return false;
+    } finally {
+      if (source) source.width = source.height = 0;
     }
   }
   get loaded() {
     return Boolean(this.planes);
   }
-  // The GPU painter can draw: the 2D maps aren't needed (see clouds-gl.ts).
+  // A recovering GPU can finish before the fallback. Wake still cards immediately.
   drawable() {
-    this.settle(true);
-  }
-  // Lets the 2D maps go once the GPU holds its own copy.
-  release() {
     this.planes = null;
     this.released = true;
     this.cache.clear();
+    this.finish(true);
+  }
+  private finish(ok: boolean) {
+    this.settle?.(ok);
+    this.settle = undefined;
   }
   // Decodes the maps for the 2D drawing, when the GPU can't take them or loses them.
   restore() {
     if (!this.released) return;
     this.released = false;
-    const loading = this.load();
-    void loading.then(this.settle);
-    this.ready = loading;
+    // Keep the initial promise for cards already waiting on the first draw.
+    if (!this.settle) this.ready = this.wait();
+    const ready = this.ready;
+    void this.load(ready).then(ok => {
+      if (ready === this.ready) this.finish(ok);
+    });
   }
   lit(
     sprite: number,
@@ -279,41 +294,62 @@ export class CloudAtlas {
   ): HTMLCanvasElement | null {
     const planes = this.planes;
     if (!planes) return null;
-    const [plus, minus] = lightWeights(light, flip),
-      key = JSON.stringify([sprite, flip, plus, minus, sun, ambient, fill, opacity, tone]),
+    const key = JSON.stringify([spriteSource(sprite), flip, light, sun, ambient, fill, opacity, tone]),
       cached = this.cache.get(key);
     if (cached) {
       this.cache.delete(key);
       this.cache.set(key, cached);
       return cached;
     }
-    const rect = scaled(spriteRect(sprite)),
+    // Each axis contributes from just one side. Pick those three maps once per light,
+    // keeping x, y, z in order so the result rounds to the same byte.
+    const [dx, dy, dz] = unitLight(light, flip),
+      wx = dx * dx,
+      wy = dy * dy,
+      wz = dz * dz,
+      { maps } = planes,
+      sx = maps[dx < 0 ? 1 : 0],
+      sy = maps[dy < 0 ? 3 : 2],
+      sz = maps[dz < 0 ? 5 : 4],
+      fx = maps[dx < 0 ? 0 : 1],
+      fy = maps[dy < 0 ? 2 : 3],
+      fz = maps[dz < 0 ? 4 : 5],
+      mask = maps[COVERAGE],
+      [sr, sg, sb] = weighted(sun),
+      [fr, fg, fb] = weighted(fill),
+      [ar, ag, ab] = weighted(ambient),
+      shade = (level: number) => toned(level / 255 / opacity, tone) * 255,
+      solid = sun[3] || fill[3] ? null : ([shade(ar), shade(ag), shade(ab)] as const),
+      alpha = Math.min(1, Math.max(0, opacity)),
+      rect = scaled(spriteRect(sprite)),
       canvas = document.createElement('canvas');
+    if (!sx || !sy || !sz || !fx || !fy || !fz || !mask) return null;
     canvas.width = rect.width;
     canvas.height = rect.height;
     const output = context2d(canvas),
       image = output.createImageData(rect.width, rect.height);
     for (let y = 0; y < rect.height; y++) {
+      const row = (rect.top + y) * planes.width + rect.left;
       for (let x = 0; x < rect.width; x++) {
-        const at = (rect.top + y) * planes.width + rect.left + (flip ? rect.width - 1 - x : x),
-          coverage = (planes.maps[COVERAGE]?.[at] ?? 0) / 255;
-        let direct = 0,
-          opposite = 0;
-        for (let axis = 0; axis < 3; axis++) {
-          const positive = (planes.maps[axis * 2]?.[at] ?? 0) / 255,
-            negative = (planes.maps[axis * 2 + 1]?.[at] ?? 0) / 255;
-          direct += positive * (plus[axis] ?? 0) + negative * (minus[axis] ?? 0);
-          opposite += positive * (minus[axis] ?? 0) + negative * (plus[axis] ?? 0);
+        const at = row + (flip ? rect.width - 1 - x : x),
+          coverage = (mask[at] ?? 0) / 255,
+          pixel = (y * rect.width + x) * 4;
+        // Let the byte conversion round faint coverage before doing the lighting work.
+        image.data[pixel + 3] = coverage * alpha * 255;
+        if (image.data[pixel + 3] === 0) continue;
+        if (solid) {
+          image.data[pixel] = solid[0];
+          image.data[pixel + 1] = solid[1];
+          image.data[pixel + 2] = solid[2];
+          continue;
         }
-        const pixel = (y * rect.width + x) * 4;
-        for (let channel = 0; channel < 3; channel++) {
-          const lightValue =
-            (sun[channel] ?? 0) * sun[3] * direct +
-            (fill[channel] ?? 0) * fill[3] * opposite +
-            (ambient[channel] ?? 0) * ambient[3];
-          image.data[pixel + channel] = opacity > 0 ? Math.min(255, toned(lightValue / 255 / opacity, tone) * 255) : 0;
-        }
-        image.data[pixel + 3] = coverage * Math.min(1, Math.max(0, opacity)) * 255;
+        const direct = sun[3]
+            ? ((sx[at] ?? 0) / 255) * wx + ((sy[at] ?? 0) / 255) * wy + ((sz[at] ?? 0) / 255) * wz
+            : 0,
+          opposite = fill[3] ? ((fx[at] ?? 0) / 255) * wx + ((fy[at] ?? 0) / 255) * wy + ((fz[at] ?? 0) / 255) * wz : 0;
+        image.data[pixel] = shade(sr * direct + fr * opposite + ar);
+        image.data[pixel + 1] = shade(sg * direct + fg * opposite + ag);
+        image.data[pixel + 2] = shade(sb * direct + fb * opposite + ab);
       }
     }
     output.putImageData(image, 0, 0);

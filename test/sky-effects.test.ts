@@ -56,6 +56,45 @@ test('a cloudless moonlit sky requests its moon once when shown and repaints whe
   }
 });
 
+test('a GPU recovery can finish each pending atlas load, even if its fallback fails later', async () => {
+  const atlas = new CloudAtlas([], { now: false }),
+    initial = atlas.ready;
+  atlas.restore();
+  expect(atlas.ready).toBe(initial);
+  atlas.drawable();
+  await expect(initial).resolves.toBe(true);
+
+  atlas.restore();
+  const recovering = atlas.ready;
+  expect(recovering).not.toBe(initial);
+  atlas.drawable();
+  atlas.restore();
+  await expect(recovering).resolves.toBe(true);
+  await expect(atlas.ready).resolves.toBe(false);
+});
+
+test('a superseded cloud decode closes the image and skips the rest of the atlas', async () => {
+  const close = vi.fn(),
+    drawImage = vi.fn(),
+    fetchMap = vi.fn(() => new Response('map')),
+    source = { width: 0, height: 0, getContext: () => ({ drawImage, clearRect: vi.fn() }) };
+  vi.stubGlobal('document', { createElement: () => source });
+  vi.stubGlobal('fetch', fetchMap);
+  vi.stubGlobal('createImageBitmap', () => ({ close }));
+  try {
+    const atlas = new CloudAtlas(Array.from({ length: 7 }, (_, i) => String(i)));
+    atlas.drawable();
+    await expect(atlas.ready).resolves.toBe(true);
+    await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+    expect(drawImage).not.toHaveBeenCalled();
+    expect(fetchMap).toHaveBeenCalledOnce();
+    expect(source.width).toBe(0);
+    expect(atlas.loaded).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 test('a cold clear-to-cloudy fade starts when the atlas answers, then outgoing clouds finish their fade', async () => {
   const atlas = new CloudAtlas([], { now: false }),
     repaint = vi.fn(),
