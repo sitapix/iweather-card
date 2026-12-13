@@ -125,7 +125,7 @@ async function open(path: string, width: number, height: number, at = AT): Promi
   page.on('requestfailed', request => note(request.url()));
   await page.route('**/*', route => answer(route, origin, offset));
   await page.clock.install({ time: at });
-  await page.goto(`${origin}/preview/${path}`);
+  await page.goto(`${origin}/demo/preview/${path}`);
   await page.addStyleTag({
     content: 'html,body,.stage,.screen{background:transparent!important}iweather-card{box-shadow:none!important}',
   });

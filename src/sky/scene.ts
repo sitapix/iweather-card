@@ -1052,12 +1052,13 @@ export class WeatherScene {
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const background = this.background ?? sceneGradient(p, this.tile),
-      [top, middle, bottom] = background.colors;
-    this.bands(ctx, 'sky', 0, height, [
-      [0, top],
-      [background.middleStop, middle],
-      [1, bottom],
-    ]);
+      sun = fade.sun > 0.005 ? this.sunSpot(width, height, text) : undefined,
+      // When nothing moves between the sky and the sun's glow, keep both in the same canvas.
+      underGlow =
+        sun && !out && p.fog <= 0.005 && p.stars <= STARS_SHOW && fade.moon <= 0.005 && fade.sun === 1
+          ? background
+          : undefined;
+    if (!underGlow) this.paintBackground(ctx, height, background);
     if (out) {
       const [oldTop, oldMiddle, oldBottom] = stops(out.sky),
         old = ctx.createLinearGradient(0, 0, 0, height);
@@ -1075,21 +1076,19 @@ export class WeatherScene {
       if (phase && p.stars > 0.5 && p.look.layers.includes('shootingStar'))
         this.paintShootingStar(ctx, width, height, phase, covered);
     } else this.enlarged.clear();
-    const sun = fade.sun > 0.005 ? this.sunSpot(width, height, text) : undefined;
     if (!sun) this.glow = undefined;
     if (fade.moon > 0.005) {
       ctx.globalAlpha = fade.moon;
       this.paintMoon(ctx, width, height, open, text, sun);
       ctx.globalAlpha = 1;
     }
-    if (sun) this.paintSun(ctx, width, height, phase, sun, fade.sun);
+    if (sun) this.paintSun(ctx, width, height, phase, sun, fade.sun, underGlow);
     if (p.lightning && phase && (this.stormStart === undefined || phase < this.stormStart)) this.stormStart = phase;
     const stormTime = phase - (this.stormStart ?? phase),
       strike = p.lightning && phase ? this.strike(stormTime) : null,
       flicker = p.cloudFlash && phase ? this.cloudFlicker(ctx, stormTime, width, height) : null;
     const clouds = this.hasClouds,
       painter = clouds ? this.painter() : null;
-    if (!clouds) this.clouds = undefined;
     const lid = (blanket: Blanket, alpha: number, on = ctx) => {
       const atlas = WeatherScene.atlas;
       if (alpha <= 0.005 || (!painter && !atlas?.loaded)) return;
@@ -1107,7 +1106,8 @@ export class WeatherScene {
       const travel = (((phase / 1000) * blanket.drift) % 1) * w;
       const origin = camera.centerX - w / 2 - travel;
       const draws: CloudDraw[] = [];
-      for (let x = origin - w; x < width + w; x += w) {
+      for (let x = origin - w; x < width; x += w) {
+        if (x + w <= 0) continue;
         const draw: CloudDraw = {
           sprite: blanket.sprite,
           x,
@@ -1156,30 +1156,31 @@ export class WeatherScene {
       this.farRain = undefined;
       this.rainTile = undefined;
     }
-    // Clouds draw to their own canvas at one pixel per CSS pixel: the sprites are
-    // soft and stretched several times over, so a sharper canvas adds no detail, only
-    // fill. Under the moon, that canvas also lets moonlight brighten only the cloud
-    // near it.
+    // The GPU already has the decks at one pixel per CSS pixel. Only moonlight and
+    // lightning need a separate copy to light the clouds before they land on the sky.
+    // The 2D painter still needs a layer to draw at that density on a sharper screen.
     const moonlit = p.light.moonIntensity > 0 && fade.moon > 0.005 ? this.moonPoint : undefined,
-      layered = clouds && (Boolean(moonlit) || Boolean(flicker) || ratio > 1),
+      layered = clouds && (Boolean(moonlit) || Boolean(flicker) || (!painter && ratio > 1)),
+      css = painter && !layered && ratio > 1 ? { width, height } : undefined,
       target = layered ? this.cloudCanvas(width, height, Math.min(ratio, 1)) : ctx;
+    if (!layered) this.clouds = undefined;
     let drawn = false;
     // On the GPU, each run of decks is gathered and drawn at once, before the layer is used.
     const queue: CloudDraw[] | undefined = painter ? [] : undefined;
-    const flush = () => {
-      if (painter && queue && queue.length > 0) painter.paint(target, queue.splice(0));
+    const flush = (reuse: boolean) => {
+      if (painter && queue && queue.length > 0) painter.paint(target, reuse ? queue.splice(0) : queue, css);
       if (!layered || !drawn) return;
       drawn = false;
       if (moonlit) this.paintMoonlight(target, moonlit, fade.moon);
       ctx.drawImage(target.canvas, 0, 0, width, height);
       if (flicker) this.addFlicker(ctx, target, flicker, width, height);
-      target.clearRect(0, 0, width, height);
+      if (reuse) target.clearRect(0, 0, width, height);
     };
     // Outgoing clouds keep drifting as they fade.
     for (let index = 0; index < DECK_COUNT; index++) {
       const lift = scroll * (PARALLAX[index] ?? 0);
       if (index === 2 && falling) {
-        flush();
+        flush(true);
         this.paintPrecipitation(ctx, width, height, phase, 'back');
       }
       if (out) {
@@ -1197,7 +1198,7 @@ export class WeatherScene {
         drawn = true;
       }
     }
-    flush();
+    flush(false);
     if (sun && clouds) this.paintShine(ctx, sun, fade.sun);
     if (sun) this.paintRainbow(ctx, width, height, sun, fade.sun);
     if (GRAINED.has(this.preset.kind)) this.paintGrain(ctx);
@@ -1227,7 +1228,7 @@ export class WeatherScene {
       surface.fillStyle = '#000000';
       surface.fillRect(0, 0, canvas.width, canvas.height);
       // And under a pale veil by day, as through frosted glass: the brighter the sky, the more of it.
-      const [red, green, blue] = rgb(sceneGradient(p, true).colors[1]),
+      const [red, green, blue] = rgb(background.colors[1]),
         day = clamp(((red + green + blue) / 3 - VEIL.dark) / (VEIL.bright - VEIL.dark));
       surface.globalAlpha = VEIL.most * day;
       surface.fillStyle = VEIL.color;
@@ -1243,6 +1244,13 @@ export class WeatherScene {
       this.farRain = undefined;
       this.rainTile = undefined;
     }
+  }
+  private paintBackground(ctx: CanvasRenderingContext2D, height: number, { colors, middleStop }: SceneGradient) {
+    this.bands(ctx, 'sky', 0, height, [
+      [0, colors[0]],
+      [middleStop, colors[1]],
+      [1, colors[2]],
+    ]);
   }
   // Fills the canvas with a gradient running straight down from `from` to `to` (in the
   // transform's units) through `colors` at their offsets, at the context's alpha. It is
@@ -1717,24 +1725,23 @@ export class WeatherScene {
       const x = camera.centerX + worldX * projection - w / 2,
         y = camera.centerY - (cloud.y - camera.y) * projection - h / 2 - lift;
       if (x + w <= 0 || x >= width || y + h <= 0 || y >= height || fade <= 0) continue;
-      const draw: CloudDraw = {
-        x,
-        y,
-        width: w,
-        height: h,
-        sprite: cloud.sprite,
-        flip: false,
-        light: tints.direction,
-        sun: tints.sun,
-        ambient: tints.ambient,
-        fill: tints.fill,
-        opacity: tints.opacity,
-        tone: tints.tone,
-        alpha: alpha * fade,
-        soft: cloud.far ? FAR_SOFT : 0,
-      };
       if (queue) {
-        queue.push(draw);
+        queue.push({
+          x,
+          y,
+          width: w,
+          height: h,
+          sprite: cloud.sprite,
+          flip: false,
+          light: tints.direction,
+          sun: tints.sun,
+          ambient: tints.ambient,
+          fill: tints.fill,
+          opacity: tints.opacity,
+          tone: tints.tone,
+          alpha: alpha * fade,
+          soft: cloud.far ? FAR_SOFT : 0,
+        });
         continue;
       }
       const image = atlas?.lit(
@@ -1748,7 +1755,7 @@ export class WeatherScene {
         tints.tone,
       );
       if (!image) continue;
-      target.globalAlpha = draw.alpha;
+      target.globalAlpha = alpha * fade;
       target.drawImage(image, x, y, w, h);
     }
     target.globalAlpha = 1;
@@ -1884,6 +1891,7 @@ export class WeatherScene {
     phase: number,
     sun: SunSpot,
     visible = 1,
+    background?: SceneGradient,
   ): void {
     const p = this.preset,
       path = this.sunPath;
@@ -1894,7 +1902,7 @@ export class WeatherScene {
       clear = 1 - (p.clouds[2] ?? 0) * 0.7;
     this.sunPoint = { x, y, r, clear };
     ctx.globalAlpha = clear * visible;
-    this.paintGlow(ctx, x, y, Math.max(width, height) * 0.85, halo);
+    this.paintGlow(ctx, x, y, Math.max(width, height) * 0.85, halo, height, background);
     // The bloom breathes very slightly, like exposure settling.
     const bloom = r * 4.6 * (1 + Math.sin(phase / 3700) * 0.015),
       core = ctx.createRadialGradient(x, y, 0, x, y, bloom),
@@ -1993,11 +2001,30 @@ export class WeatherScene {
   // The bloom lifts the whole upper sky toward white, not just the sun's surroundings. It
   // reaches `radius` from the sun at (x, y) and holds still between frames, so it is drawn
   // once at the canvas's resolution, at the context's alpha, and copied.
-  paintGlow(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, halo: string): void {
+  paintGlow(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    radius: number,
+    halo: string,
+    height: number,
+    background?: SceneGradient,
+  ): void {
     const canvas = ctx.canvas,
       matrix = ctx.getTransform(),
       alpha = ctx.globalAlpha,
-      key = JSON.stringify([x, y, radius, halo, alpha, canvas.width, canvas.height, matrix.toString()]);
+      key = JSON.stringify([
+        x,
+        y,
+        radius,
+        halo,
+        alpha,
+        canvas.width,
+        canvas.height,
+        matrix.toString(),
+        height,
+        background,
+      ]);
     if (this.glow?.key !== key) {
       // Sized afresh, the canvas is also cleared.
       const image = this.glow?.canvas ?? document.createElement('canvas');
@@ -2011,6 +2038,7 @@ export class WeatherScene {
       glow.addColorStop(0.5, `${halo}18`);
       glow.addColorStop(1, `${halo}00`);
       c.setTransform(matrix);
+      if (background) this.paintBackground(c, height, background);
       c.globalAlpha = alpha;
       c.fillStyle = glow;
       c.fillRect(0, 0, canvas.width / matrix.a, canvas.height / matrix.d);

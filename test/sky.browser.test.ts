@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { CloudAtlas, type Tint } from '../src/sky/cloud-decks.ts';
 import { CLOUD_MAPS } from './cloud-maps.ts';
-import { cloudSlots } from '../src/sky/clouds.ts';
+import { cloudSlots, spriteSize } from '../src/sky/clouds.ts';
 import { WeatherScene } from '../src/sky/scene.ts';
 import { context2d } from '../src/lib/canvas.ts';
 
@@ -25,6 +25,22 @@ beforeAll(async () => {
 afterAll(() => {
   WeatherScene.atlas = undefined;
   WeatherScene.gpuClouds = true;
+});
+
+test('variants of one cloud keep their own sizes and share only matching lighting', () => {
+  const atlas = WeatherScene.atlas,
+    [first, second, , , repeat] = cloudSlots('Altostratus_SingleL');
+  if (!atlas || first === undefined || second === undefined || repeat === undefined)
+    throw new Error('Missing cloud variants');
+  const light = (sprite: number, flip = false, intensity = 1) =>
+    atlas.lit(sprite, flip, [-1, 2, 3], [255, 250, 200, intensity], [25, 50, 100, 1]);
+  const original = light(first);
+  expect(original).not.toBeNull();
+  expect(spriteSize(repeat).height).not.toBe(spriteSize(first).height);
+  expect(light(repeat)).toBe(original);
+  expect(light(second)).not.toBe(original);
+  expect(light(repeat, true)).not.toBe(original);
+  expect(light(repeat, false, 0.5)).not.toBe(original);
 });
 
 test('uniform ambient light follows the authored silhouette, including partial opacity', () => {

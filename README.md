@@ -9,7 +9,7 @@ See the weather now, hour by hour and up to ten days ahead on your Home Assistan
 [![HACS custom repository](https://img.shields.io/badge/HACS-Custom-41BDF5?style=flat-square&logo=homeassistantcommunitystore&logoColor=white)](#hacs)
 [![Home Assistant 2023.9.3 or later](https://img.shields.io/badge/Home%20Assistant-2023.9.3%2B-18BCF2?style=flat-square&logo=homeassistant&logoColor=white)](https://www.home-assistant.io)
 [![No API key required](https://img.shields.io/badge/API%20key-not%20needed-2EA44F?style=flat-square)](#what-leaves-your-browser)
-[![Strict TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](tsconfig.base.json)
+[![Strict TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](tsconfig.json)
 [![Tested in Chromium, Firefox and WebKit](https://img.shields.io/badge/tested%20in-Chromium%20%C2%B7%20Firefox%20%C2%B7%20WebKit-45BA4B?style=flat-square)](e2e)
 
 [Try the demo](https://sitapix.github.io/iweather-card/) · [Install](#install) · [Add to a dashboard](#use) · [Layouts](#layouts) · [Examples](docs/examples.md) · [Privacy](#what-leaves-your-browser) · [All options](docs/configuration.md)
@@ -184,7 +184,7 @@ pnpm build   # Card and assets in dist/
 pnpm demo    # Static demo and setup guide in _site/
 ```
 
-With the dev server running, open [the demo](http://127.0.0.1:4174/demo/) to try sample weather or look up a live forecast. The [preview pages](http://127.0.0.1:4174/preview/) use sample scenes for development. Pushes to `main` publish the demo to [GitHub Pages](https://sitapix.github.io/iweather-card/).
+With the dev server running, open [the demo](http://127.0.0.1:4174/demo/) to try sample weather or look up a live forecast. The [preview pages](http://127.0.0.1:4174/demo/preview/) use sample scenes for development. Pushes to `main` publish the demo to [GitHub Pages](https://sitapix.github.io/iweather-card/).
 
 - **Browser tests.** Before the first run, install the browsers with `pnpm exec playwright install chromium-headless-shell firefox webkit`.
 - **Performance.** With the dev server running, `pnpm perf run` measures all 33 skies on desktop, phone and tablet by day and night. It uses your installed Chrome by default and writes timings, fixed-frame screenshots and accessibility snapshots to `perf-results/`. Run it separately from the browser tests so they don’t compete for the GPU. [Performance guide](docs/weather-performance-2026-11-03.md) · [Firefox rain](docs/firefox-rain-performance-2026-11-03.md) · [Firefox glass](docs/firefox-glass-copy-performance-2026-11-03.md) · [GPU rain](docs/gpu-rain-performance-2026-11-04.md)

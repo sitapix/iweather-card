@@ -203,6 +203,9 @@ export const cloudIsBlanket = (index: number): boolean =>
 export function spriteSize(index: number): { width: number; height: number } {
   return slots[index - bakedSlots.length] ?? bakedRect(index);
 }
+// Variants have their own projected sizes even when they use the same atlas pixels.
+export const spriteSource = (index: number): number =>
+  packed?.rects[index - bakedSlots.length] ? index : (slots[index - bakedSlots.length]?.proxy ?? index);
 export function spriteRect(index: number): SpriteRect {
   const logical = index - bakedSlots.length;
   const rect = packed?.rects[logical];
@@ -210,7 +213,7 @@ export function spriteRect(index: number): SpriteRect {
     const [left, top, width, height] = rect;
     return { left, top, width, height };
   }
-  return bakedRect(slots[logical]?.proxy ?? index);
+  return bakedRect(spriteSource(index));
 }
 // More slices resolve the narrow overhangs and their shadows in the storm bank.
 export const spriteDepth = (kind: string): number =>

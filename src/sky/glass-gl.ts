@@ -12,7 +12,7 @@ import { RainGPU, RainSky } from './rain-gpu.ts';
 // and opacity come from the tier.
 
 const VERTEX = `attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
-const FRAGMENT = `
+const MATERIAL = `
 precision highp float;
 uniform vec2 uSize;        // overlay size in CSS px
 uniform vec2 uOffset;      // cropped viewport's origin in the full overlay, in GL pixels
@@ -51,14 +51,14 @@ vec3 sky(sampler2D image, vec2 at) {
 vec3 material(vec3 c) {
   vec3 m = clamp(.682 * c + .0853, 0., 1.);
   return clamp(mix(vec3(dot(m, vec3(.2126, .7152, .0722))), m, 1.7), 0., 1.);
-}
+}`;
 
 // Still beads, one per cell of a 20-per-unit grid where the cell's number is under the
 // density. Each lives a cycle of 1 / (0.08 m) seconds: unseen for its first tenth, then
 // there at 94% of its size, shrinking to 46% and fading over its last quarter. Its centre
 // sways with the pixel's own place in the cell, which roughens its outline. Returns the
 // lens offset (from the bead's centre to the pixel), how much it covers, and its rim weight.
-vec4 beads(vec2 uv, float t, float density, float seed) {
+const BEADS = `vec4 beads(vec2 uv, float t, float density, float seed) {
   vec2 g = uv * 20., st = fract(g) - .5;
   float n = cellNumber(floor(g) + seedNumber(seed));
   if (fract(n * 43.34) >= density) return vec4(0.);
@@ -75,14 +75,14 @@ vec4 beads(vec2 uv, float t, float density, float seed) {
   float cover = smoothstep(outer, (r + .04) * size, len) * smoothstep(0., 1., fade);
   float rim = smoothstep(0., outer, len);
   return vec4(cover * .05 / (r + .08) * d, cover, rim >= 1. ? 0. : rim);
-}
+}`;
 
 // Running drops on a grid of cells (0.1 by 0.2 units) that slides down a quarter cell a
 // second. Where the cell's number is under the density it carries a drop on a lane of its
 // own, wandering a little, that slips down the cell in fits and starts: a teardrop leaving
 // a clear strip behind it, narrowing upward with ragged sides, and a row of small beads.
 // Returns as beads does.
-vec4 runners(vec2 grid, vec2 uv, vec2 across, float t, float density, float seed) {
+const RUNNERS = `vec4 runners(vec2 grid, vec2 uv, vec2 across, float t, float density, float seed) {
   vec2 p = vec2(grid.x, grid.y + t * .25), st = fract(p) - .5;
   float sh = seedNumber(seed), n = cellNumber(floor(p) + sh);
   if (fract(n * 434.42) >= density) return vec4(0.);
@@ -106,7 +106,13 @@ vec4 runners(vec2 grid, vec2 uv, vec2 across, float t, float density, float seed
     smoothstep(.02 + r2, .01, beadNear) * behind * bead + drop * at,
     wake + drop,
     (rim >= 1. ? 0. : rim) + (beadRim >= 1. || drop > .001 ? 0. : beadRim));
-}
+}`;
+
+const FRAGMENT = `${MATERIAL}
+
+${BEADS}
+
+${RUNNERS}
 
 float roundedRect(vec2 p, vec4 r, float radius) {
   vec2 q = abs(p - (r.xy + r.zw * .5)) - r.zw * .5 + radius;

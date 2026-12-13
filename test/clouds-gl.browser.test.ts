@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { CloudAtlas } from '../src/sky/cloud-decks.ts';
 import { cloudIsBlanket } from '../src/sky/clouds.ts';
-import { CloudPainter, cloudPainter, resetCloudPainter } from '../src/sky/clouds-gl.ts';
+import { type CloudDraw, CloudPainter, cloudPainter, resetCloudPainter } from '../src/sky/clouds-gl.ts';
 import { WeatherScene } from '../src/sky/scene.ts';
 import { skyGl } from '../src/sky/sky-gl.ts';
 import { context2d } from '../src/lib/canvas.ts';
@@ -84,18 +84,96 @@ test('the blanket repeats one oriented image and preserves its aspect as it drif
   const paint = vi.spyOn(CloudPainter.prototype, 'paint');
   for (const phase of [1234, 3456, 8888]) scene.paint(WIDTH, HEIGHT, RATIO, phase);
   const lids = paint.mock.calls
-    .filter(([target]) => target.canvas === scene.canvas)
+    .filter(([target, , css]) => target.canvas === scene.canvas && !css)
     .map(([, draws]) => draws.filter(draw => cloudIsBlanket(draw.sprite)));
-  expect(lids.length).toBeGreaterThanOrEqual(3);
+  expect(lids).toHaveLength(3);
   for (const copies of lids) {
     expect(copies.length).toBeGreaterThan(0);
     for (const [index, { x, width }] of copies.entries()) {
+      expect(x + width).toBeGreaterThan(0);
+      expect(x).toBeLessThan(WIDTH);
       expect(copies[index]?.flip).toBe(false);
       expect(copies[index]?.sprite).toBe(copies[0]?.sprite);
       const next = copies[index + 1];
       if (next) expect(next.x).toBeCloseTo(x + width, 6);
     }
   }
+});
+
+test('daylight decks go straight to the high-density sky and reuse its sunlit background', async () => {
+  const atlas = new CloudAtlas(CLOUD_MAPS, { now: false });
+  WeatherScene.atlas = atlas;
+  const day = { condition: 'partlycloudy', cloudCover: 45, elevation: 52, solarHour: 13 },
+    scene = sky(day);
+  await drawn(scene, atlas);
+  expect(scene.painter()).not.toBeNull();
+  const paint = vi.spyOn(CloudPainter.prototype, 'paint'),
+    bands = vi.spyOn(scene, 'bands'),
+    layer = vi.spyOn(scene, 'cloudCanvas');
+  scene.paint(WIDTH, HEIGHT, RATIO, PHASE + 100);
+  expect(paint).toHaveBeenCalledOnce();
+  const [call] = paint.mock.calls;
+  expect(call?.[0].canvas).toBe(scene.canvas);
+  expect(call?.[2]).toEqual({ width: WIDTH, height: HEIGHT });
+  expect(layer).not.toHaveBeenCalled();
+  expect(bands).not.toHaveBeenCalled();
+
+  // Resizing and a new daylight gradient each need a fresh background.
+  scene.paint(WIDTH / 2, HEIGHT, RATIO, PHASE + 200);
+  expect(bands).toHaveBeenCalledOnce();
+  scene.prepare({ ...day, elevation: 12 });
+  scene.paint(WIDTH / 2, HEIGHT, RATIO, PHASE + 300);
+  expect(bands).toHaveBeenCalledTimes(2);
+  scene.paint(WIDTH / 2, HEIGHT, RATIO, PHASE + 400);
+  expect(bands).toHaveBeenCalledTimes(2);
+});
+
+test('repeated cloud copies share uniform values only within a paint', async () => {
+  const atlas = new CloudAtlas(CLOUD_MAPS, { now: false });
+  cloudPainter(atlas);
+  await atlas.ready;
+  const painter = cloudPainter(atlas),
+    gl = painter?.canvas.getContext('webgl2');
+  if (!painter || !gl) throw new Error('Missing cloud painter');
+  const target = context2d(document.createElement('canvas')),
+    scalar = vi.spyOn(gl, 'uniform1f'),
+    rect = vi.spyOn(gl, 'uniform4f'),
+    draw = vi.spyOn(gl, 'drawArrays'),
+    cloud: CloudDraw = {
+      x: 0,
+      y: 0,
+      width: 64,
+      height: 32,
+      sprite: 0,
+      flip: false,
+      light: [1, 2, -3],
+      sun: [200, 210, 220, 1],
+      ambient: [20, 30, 40, 0.4],
+      alpha: 1,
+    };
+  painter.paint(target, [cloud, { ...cloud, x: 64 }, { ...cloud, x: 128, alpha: 0.5, soft: 0.125 }]);
+  expect(draw).toHaveBeenCalledTimes(3);
+  // Three placements and one atlas rectangle. Only alpha and softness change on the last copy.
+  expect(rect).toHaveBeenCalledTimes(4);
+  expect(scalar.mock.calls.map(([, value]) => value)).toEqual([0, 1, 0, 1, 0, 0.5, 3]);
+  scalar.mockClear();
+  rect.mockClear();
+  painter.paint(target, [cloud]);
+  expect(rect).toHaveBeenCalledTimes(2);
+  expect(scalar).toHaveBeenCalledTimes(5);
+});
+
+test('disposing a painter during its first decode frees its texture and prevents later draws', async () => {
+  const painter = new CloudPainter(new CloudAtlas(CLOUD_MAPS, { now: false })),
+    gl = painter.canvas.getContext('webgl2');
+  if (!gl) throw new Error('Missing cloud context');
+  const release = vi.spyOn(gl, 'deleteTexture'),
+    upload = vi.spyOn(gl, 'texSubImage3D');
+  painter.dispose();
+  await expect(painter.ready).resolves.toBe(false);
+  expect(painter.drawing).toBe(false);
+  expect(release).toHaveBeenCalledOnce();
+  expect(upload).not.toHaveBeenCalled();
 });
 
 test('without WebGL2 the clouds go to the 2D drawing', async () => {

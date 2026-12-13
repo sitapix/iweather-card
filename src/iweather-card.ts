@@ -1507,16 +1507,12 @@ export class IWeatherCard extends HTMLElement {
     const glass = wanted && this._figures && !this._figures.lost ? this._figures : undefined;
     figureGlass.hidden = !glass;
     if (glass) {
-      const shaped = glass.shape(temperature, this.config?.glass_strength ?? 'standard', fontsLoaded);
-      if (shaped) {
-        glass.paint(sky);
-        // A dashboard font can arrive after the canvas drew the fallback with the same dimensions.
-        if (document.fonts.status === 'loading') void document.fonts.ready.then(() => this.syncFigures(true));
-      }
-      if (weather.dataset['figures'] !== 'glass') {
-        weather.dataset['figures'] = 'glass';
-        glass.paint(sky);
-      }
+      const shaped = glass.shape(temperature, this.config?.glass_strength ?? 'standard', fontsLoaded),
+        entering = weather.dataset['figures'] !== 'glass';
+      // A dashboard font can arrive after the canvas drew the fallback with the same dimensions.
+      if (shaped && document.fonts.status === 'loading') void document.fonts.ready.then(() => this.syncFigures(true));
+      if (shaped || entering) glass.paint(sky);
+      if (entering) weather.dataset['figures'] = 'glass';
     } else delete weather.dataset['figures'];
   }
   syncEffects() {

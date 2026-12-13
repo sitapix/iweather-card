@@ -25,7 +25,6 @@ interface Measurement {
 declare global {
   interface Window {
     __weatherPerf: Measurement;
-    __weatherPerfKind: SkyKind | undefined;
   }
 }
 
@@ -47,18 +46,17 @@ const profiles = [
   { name: 'tablet-day', width: 820, height: 1180, dpr: 2, night: false },
   { name: 'tablet-night', width: 820, height: 1180, dpr: 2, night: true },
 ].filter(p => !process.env['PERF_PROFILES'] || process.env['PERF_PROFILES'].split(',').includes(p.name));
-// Inputs in °C, m/s, km, mm. The three presets without a provider mapping are forced
-// ONLY in the served benchmark module, without adding an override to the shipped card.
-const allCases: [SkyKind, string, SceneInputs, boolean?][] = [
+// Inputs in °C, m/s, km and mm, using the conditions and cloud heights the card accepts.
+const allCases: [SkyKind, string, SceneInputs][] = [
   ['clear', 'sunny', {}],
-  ['mostlyClear', 'sunny', { cloudCover: 25 }],
-  ['partlyCloudyMidAltitude', 'partlycloudy', {}],
-  ['mostlyCloudyMidAltitude', 'cloudy', { cloudCover: 75 }],
-  ['cloudyMidAltitude', 'exceptional', { windSpeed: 0 }],
+  ['mostlyClear', 'Mostly clear', { cloudCover: 25 }],
+  ['partlyCloudyMidAltitude', 'partlycloudy', { cloudAltitude: 'mid' }],
+  ['mostlyCloudyMidAltitude', 'Mostly cloudy', { cloudCover: 75, cloudAltitude: 'mid' }],
+  ['cloudyMidAltitude', 'exceptional', { windSpeed: 0, cloudAltitude: 'mid' }],
   ['cloudyLowAltitude', 'cloudy', { temperature: 12, dewPoint: 10 }],
-  ['cloudyHighAltitude', 'cloudy', {}],
-  ['mostlyCloudyLowAltitude', 'cloudy', {}, true],
-  ['partlyCloudyLowAltitude', 'partlycloudy', {}, true],
+  ['cloudyHighAltitude', 'cloudy', { cloudAltitude: 'high' }],
+  ['mostlyCloudyLowAltitude', 'Mostly cloudy', { cloudAltitude: 'low' }],
+  ['partlyCloudyLowAltitude', 'partlycloudy', { cloudAltitude: 'low' }],
   ['foggy', 'fog', { visibility: 0.5, humidity: 95 }],
   ['haze', 'fog', { visibility: 3, humidity: 50 }],
   ['drizzle', 'rainy', { precipitation: 0.2 }],
@@ -73,7 +71,7 @@ const allCases: [SkyKind, string, SceneInputs, boolean?][] = [
   ['snow', 'snowy', { temperature: -2 }],
   ['flurries', 'snowy', { temperature: -2, precipitation: 0.2 }],
   ['heavySnow', 'snowy', { temperature: -2, precipitation: 4 }],
-  ['sleet', 'snowy-rainy', { temperature: 1 }, true],
+  ['sleet', 'Sleet', { temperature: 1 }],
   ['wintryMix', 'snowy-rainy', { temperature: 1 }],
   ['hail', 'hail', { temperature: 8 }],
   ['blowingSnow', 'snowy', { temperature: -4, windSpeed: 12 }],
@@ -83,6 +81,11 @@ const allCases: [SkyKind, string, SceneInputs, boolean?][] = [
   ['blizzard', 'snowy', { temperature: -8, windSpeed: 18, visibility: 0.2 }],
   ['tropicalStorm', 'exceptional', { windSpeed: 20 }],
   ['blowingDust', 'exceptional', { temperature: 30, dewPoint: 5, windSpeed: 10, visibility: 3 }],
+  ['frigid', 'Frigid', { temperature: -25 }],
+  ['hot', 'Hot', { temperature: 40 }],
+  ['mostlyCloudyHighAltitude', 'Mostly cloudy', { cloudAltitude: 'high' }],
+  ['partlyCloudyHighAltitude', 'partlycloudy', { cloudAltitude: 'high' }],
+  ['sunFlurries', 'Sun flurries', { temperature: -2, cloudCover: 40 }],
 ];
 const missing = Object.keys(PRESET_DATA.kinds).filter(kind => !allCases.some(([covered]) => covered === kind));
 if (missing.length) throw new Error(`Add benchmark inputs for these presets: ${missing.join(', ')}`);
@@ -134,7 +137,7 @@ try {
       },
       Date.UTC(2026, 10, 3, profile.night ? 5 : 18),
     );
-    await page.route('**/*', async route => {
+    await page.route('**/*', route => {
       const url = new URL(route.request().url());
       if (url.origin !== origin) {
         faults.push(`Unexpected network request: ${url.href}`);
@@ -145,18 +148,6 @@ try {
           contentType: 'text/html',
           body: `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><style>body{margin:0;background:#f2f2f4;font:14px Arial}iweather-card{display:block;width:min(1100px,100vw)}:root{--iweather-font-family:Arial}</style><script type="module" src="/src/iweather-card.ts"></script></html>`,
         });
-      if (url.pathname === '/src/sky/presets.ts') {
-        const response = await route.fetch();
-        const body = await response.text();
-        if (!body.includes('switch (isCondition')) throw new Error('Preset instrumentation no longer matches.');
-        return route.fulfill({
-          response,
-          body: body.replace(
-            'switch (isCondition',
-            'if (window.__weatherPerfKind) return window.__weatherPerfKind;\n switch (isCondition',
-          ),
-        });
-      }
       return route.continue();
     });
     await page.goto(`${origin}/weather-performance`);
@@ -176,11 +167,10 @@ try {
       gpu: seen.gpu === null ? null : SOFTWARE_GPU.test(seen.gpu) ? 'software renderer' : 'hardware GPU',
     };
     console.log(JSON.stringify({ profile: profile.name, ...environment }));
-    for (const [kind, condition, readings, forced] of cases) {
+    for (const [kind, condition, readings] of cases) {
       await page.evaluate(
-        ({ kind, condition, readings, forced, night, phaseBase, refraction }) => {
+        ({ kind, condition, readings, night, phaseBase, refraction }) => {
           document.body.replaceChildren();
-          window.__weatherPerfKind = forced ? kind : undefined;
           const hour = 3600000,
             now = Date.now(),
             start = Math.floor(now / hour) * hour;
@@ -237,6 +227,7 @@ try {
                   humidity: inputs.humidity ?? 80,
                   ...(inputs.dewPoint === undefined ? {} : { dew_point: inputs.dewPoint }),
                   ...(inputs.cloudCover === undefined ? {} : { cloud_coverage: inputs.cloudCover }),
+                  ...(inputs.cloudAltitude === undefined ? {} : { cloud_altitude: inputs.cloudAltitude }),
                   ...(inputs.visibility === undefined ? {} : { visibility: inputs.visibility }),
                   visibility_unit: 'km',
                   ...(inputs.precipitation === undefined ? {} : { precipitation: inputs.precipitation }),
@@ -308,7 +299,7 @@ try {
           instrument(card.scene, 'sky');
           instrument(card.glass, 'glass');
         },
-        { kind, condition, readings, forced: Boolean(forced), night: profile.night, phaseBase, refraction },
+        { kind, condition, readings, night: profile.night, phaseBase, refraction },
       );
       await page.waitForFunction(() => {
         const { card } = window.__weatherPerf;
@@ -424,7 +415,7 @@ try {
         viewport: { width: profile.width, height: profile.height, dpr: profile.dpr },
         throttle,
         glassRefraction: refraction,
-        forced: Boolean(forced),
+        forced: false,
         ...environment,
         ...prepared,
         ...measured,
