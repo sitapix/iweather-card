@@ -26,9 +26,11 @@ Look up a YAML option, its default, and what it changes. The visual editor shows
 | Option | Default | Description |
 |---|---|---|
 | `entity` | required | Any `weather.*` entity |
-| `weather_layout` | `expanded` | `compact`, `strip` for one line, `homeview` for [a screen read from across a room](#the-home-view), `expanded`, or `page` for the full-page layout with detail tiles |
+| `weather_layout` | `expanded` | `expanded`, `page`, `homeview`, `compact` or `strip`. See [card sizes](#card-sizes). |
 
-As you edit, the preview highlights the part of the card that changes and scrolls to it when the preview sits beside the form. Choose **Full page** to see **Map and online services** and **Alerts and sensors**.
+New cards in the visual picker start with **Full page**. YAML without a layout uses **Expanded**. Older cards saved with `weather_layout: auto` now use Expanded too. You can remove that line. In a masonry view, this changes the default height from 280 to 700 px.
+
+Choose **Full page** to see **Map and online services** and **Alerts and sensors**. The preview highlights the part of the card you’re editing.
 
 ## Forecast
 
@@ -37,7 +39,7 @@ As you edit, the preview highlights the part of the card that changes and scroll
 | `show_forecast` | `true` | Hourly forecast |
 | `forecast_hours` | `24` | Hourly entries, 2–48. Sunrise and sunset sit between them. |
 | `show_daily` | `true` | Daily list |
-| `forecast_days` | `10` | Days in the daily list, 1–10. A forecast with fewer shows what it has. |
+| `forecast_days` | `10` | Maximum days to show, 1–10. The Expanded preset in Quick setup sets this to 5. |
 | `show_high_low` | `true` | Today's high and low under the condition |
 | `weather_mode` | `auto` | The hourly view to start in: `conditions`, `rain`, `wind`, or `auto`, which opens on Conditions |
 
@@ -61,9 +63,10 @@ These apply to the `page` layout.
 | `forecast_refresh_minutes` | `60` | Minutes between supplemental Open-Meteo forecast requests while visible: a whole number from 15 to 360. The browser's saved forecast uses the same interval. Does not change Home Assistant forecasts or the map's forecast grids. |
 | `radar_refresh_minutes` | `5` | Minutes between RainViewer frame checks while visible: a whole number from 1 to 60. Checking more often cannot make the provider publish new frames sooner. |
 | `map` | none | `rainviewer` adds radar and the wind across the map (recommended), `local` uses Home Assistant data, and `none` or `false` shows no map. See [The map](#the-map). |
-| `map_wind_animation` | `true` | Move the wind map's streaks on the card too. Off, they hold still until you open the map. |
-| `map_precipitation_animation` | `true` | Play the card's precipitation map from now on, with the time in its corner as it plays: while precipitation is falling or due within the hour, the latest radar carried on fifty minutes at the speed and heading it moves; otherwise the forecast's next 12 hours. Whether it is falling, and how far out the map looks, comes from the next hour's minute-by-minute forecast where there is one, then the hourly forecast. It never shows the past. Off, it shows the latest observation until you open the map. Follows `weather_animation` and reduced-motion preferences. |
-| `map_tile_url` | OpenStreetMap | Base map template, an `https` URL with `{z}`, `{x}` and `{y}`, such as `https://tiles.example.com/{z}/{x}/{y}.png`. The card shows your tiles as they come on every theme, so pick dark ones for a dark theme. |
+| `map_wind_animation` | `true` | Animate wind on the tile. Turn it off to show wind motion only when you open the map. |
+| `map_precipitation_animation` | `true` | Play the precipitation outlook on the tile. Turn it off to show the latest radar image. See [the map](#the-map). |
+
+| `map_tile_url` | OpenStreetMap | Custom base map. Use an `https` URL with `{z}`, `{x}` and `{y}`, such as `https://tiles.example.com/{z}/{x}/{y}.png`. The card shows your tiles as they come on every theme, so pick dark ones for a dark theme. |
 | `map_layers` | none | Tile overlays for each map kind from any service: `precipitation`, `wind`, `air_quality` and `temperature`, each an `https` URL with `{z}`, `{x}` and `{y}` |
 
 ## Home view
@@ -72,15 +75,15 @@ These apply to the `homeview` layout. See [The home view](#the-home-view).
 
 | Option | Default | Description |
 |---|---|---|
-| `homeview_row` | `days` | What the row along the foot opens on: `days` for the next four days, or `details` for the readings now. Swiping across the row turns it to the other. |
+| `homeview_row` | `days` | Start with the next four days (`days`) or current readings (`details`). Swipe to switch. |
 | `show_clock` | `true` | The time at the upper right |
 | `glass_refraction` | `true` | Draw the temperature as glass that bends the sky behind it. `false`, `low_power`, or a browser without WebGL shows plain figures in the sky's colour. |
 | `show_high_low` | `true` | Today's high and low under the condition |
 | `glass_strength` | `standard` | How deep the glass temperature is cut and how far it bends the sky: `subtle`, `standard` or `strong`, or `clear` for the deepest cut without the white tint, which is harder to read over a dark sky |
 | `sheet_style` | `auto` | How a column opens its details: `auto` (a sheet on a phone, a popover anywhere larger), `sheet` or `popover`. |
 | `air_quality_entity` | none | A sensor reporting an air quality index, shown among the readings |
-| `alert_entities` | none | Sensors or binary sensors with weather alerts. An alert in force takes the condition's place. See [Alerts](#alerts). |
-| `next_hour_entity` | none | Minute-by-minute precipitation. While rain or snow falls or is due within the hour, its chart takes the row's place. See [Next-hour precipitation](#next-hour-precipitation). |
+| `alert_entities` | none | Sensors or binary sensors with weather alerts. An alert above minor severity replaces the condition. See [Alerts](#alerts). |
+| `next_hour_entity` | none | Minute-by-minute precipitation. The chart replaces the row if rain or snow is falling or due within 50 minutes. See [Next-hour precipitation](#next-hour-precipitation). |
 
 <a id="look"></a>
 
@@ -156,16 +159,16 @@ More than 10 km from home, the zone's name heads the page and names the map's pi
 
 ## The home view
 
-`weather_layout: homeview` is for a wall tablet or a small screen on a shelf. Over the live sky it shows the condition with today's high and low, the time, and the temperature as large as the card allows, in the sky's own colour. Along the foot are four columns:
+Home view shows the temperature, clock, current conditions and today’s high and low. Swipe the bottom row or use the arrow keys to switch between two views. Tap a day or reading for details.
 
-- **Days** (`homeview_row: days`): the next four days, each with its symbol, high and low.
-- **Readings** (`homeview_row: details`): how long until rain or snow, the wind, the humidity and the air quality index. A reading the weather doesn't have is left out, and the UV index fills in. The air quality index comes from `air_quality_entity`; this layout asks no outside service for one.
+- **Days** shows the next four days with a weather icon, high and low for each.
+- **Readings** shows up to four items. The card checks for upcoming rain or snow, wind, humidity, air quality and UV in that order. Air quality needs an `air_quality_entity` sensor.
 
-With `alert_entities` set, an alert that is more than minor takes the condition's place under a warning sign: "Winter Storm Watch", or "Flood Watch & 1 More" for several. Pressing it opens every alert in full. This layout asks no outside service for alerts, so without a sensor it shows none.
+If an [alert](#alerts) above minor severity comes from `alert_entities`, its title replaces the condition. Tap it to see all alerts. Home view uses your own sensors for alerts and air quality.
 
-While rain or snow falls or is due within the hour, the next hour takes the row's place: a title such as "Heavy Snow Forecasted" over a bar for every two minutes, from now to an hour on, as tall as it falls hard. Pressing it opens the hour minute by minute. It needs minute-by-minute data, from `next_hour_entity` or an OpenWeatherMap entity (see [Next-hour precipitation](#next-hour-precipitation)); without that, the row stays as it is.
+With [minute-by-minute precipitation data](#next-hour-precipitation), a chart replaces the bottom row when rain or snow is falling or due within 50 minutes. Tap the chart for the minute-by-minute forecast.
 
-Pressing a column opens its details: a day opens that day's forecast, and a reading its own sheet, such as the air quality's. Swiping across the row, or an arrow key on it, turns it from one to the other. Tapping anywhere above it does what `tap_action` says. The card is square unless the dashboard or `--iweather-height` gives it a height, and every size in it follows the card's shorter side, so it keeps its proportions at any size. Shorter than 250 px it lets go of the row, and under 170 px it reads as any small card does.
+Home view is square by default. Below 250 px tall, the bottom row disappears. Below 170 px, the card switches to a single line of current weather.
 
 ```yaml
 type: custom:iweather-card
@@ -179,13 +182,13 @@ air_quality_entity: sensor.air_quality_index
 
 `weather_layout: page` shows the current conditions over the live sky, then the hourly and daily panels and a grid of detail tiles. The columns follow the width: two on a phone, then at the standard size four from 656 px, five from 908 and six from 1165. From four columns the tiles are 144 px square with 16 px between them. They never stretch, and the grid stays centred with the sky on either side.
 
-From four columns the hourly panel, the daily list and the map form one block with the other tiles around it. Alerts, the next hour and air quality that matters go first. With fewer columns, wind and moon tiles go two wide and list their readings beside the dial or the moon. From four columns they do so where that fills the grid with the fewest gaps, and the map stands two rows tall or as tall as the daily list by the same test.
+At four columns or more, the hourly forecast, daily list and map sit together. Alerts, the next hour and elevated air quality appear first. Wind and Moon can span two columns to show readings beside the dial or moon.
 
-In a panel view, given rows in a sections dashboard, or given a height with `--iweather-height`, the page fills that space and scrolls in place over a still sky. As it scrolls, the conditions collapse into a band at the top ("72° | Partly cloudy" under the place name). Each panel stops at the band's edge, holds its title row there while the rest slides under, then lets the title rise away and fade.
+In a panel view or a card with a fixed height, scroll through the forecast while the current conditions stay at the top. Panel headings stick below the conditions as you scroll.
 
-The page ends with one small button: where the weather is for, over the credit line (`attribution`) of each entity the page draws from, a line each: the card's own entity, and the `forecast_entity`, `condition_entity`, reading sensors, `next_hour_entity`, air quality and averages sensors and alert entities while the page shows something of theirs. A line another already says is left out. Alerts the card asks for itself credit the National Weather Service. It opens what tapping the conditions does. When the integration hasn't written new data for three hours, the conditions say when it last did ("Last updated 7:06 AM").
+At the bottom, tap the location and data credits to run the same action as tapping the conditions. The credits list each source once. If your integration hasn’t updated in three hours, the card shows the time of its last update.
 
-In the `page` layout a screen reader hears what the hourly forecast shows in a sentence ("Rain until 4PM."). In the Precipitation view, pulling the strip past its start with a trackpad, wheel or finger names the bars' levels and the row under them.
+Screen readers announce an hourly summary such as “Rain until 4 PM.” In the Precipitation view, pull the hourly strip past its start to see the intensity labels.
 
 ## Tiles and sheets
 
@@ -260,13 +263,15 @@ The panel appears while precipitation falls or starts within 50 minutes, and its
 | Temperature and air quality | Across the map, from Open-Meteo. Over the United States, southern Canada and northern Mexico, the air quality is drawn from [AirNow](https://www.airnow.gov/)'s monitors, which show one city's air beside the next | Your own entity and sensor |
 | Ground | OpenFreeMap's tiles through MapLibre, with OpenStreetMap's tiles behind them | OpenStreetMap's tiles |
 
-Set `map_tile_url` to use your own ground with either source. Add `map_layers` to overlay tiles from any service you use.
+Use `map_tile_url` for your own base map and `map_layers` for overlays. The built-in map follows your dashboard theme. Wind uses a blue background. Custom tiles keep their own colors.
 
-The map follows your theme, not the sky: dark on a dark theme, even on a sunny afternoon. It reads Home Assistant's theme, or the screen's colour scheme where Home Assistant doesn't say. The wind map keeps its blue. The pin reads My Location at home.
+**On the dashboard**, the RainViewer tile checks for new radar images every five minutes while visible. Change `radar_refresh_minutes` to adjust the interval. When rain or snow is falling or expected within the hour, the tile projects recent radar movement about 50 minutes ahead. Otherwise it can show the next 12 hours of forecast precipitation.
 
-On the card the map is a still, as far out as the weather calls for, with the radar's latest frame on it. The card looks for a new frame every `radar_refresh_minutes` while it is in sight (five minutes by default). Open the map to play the last two hours; the timeline shows each frame's time. The large map opens close in while precipitation is falling or due within the hour, and further out the longer it stays off. With `rainviewer` its radar starts playing, unless motion is off.
+Set `map_precipitation_animation: false` for a still radar image or `map_wind_animation: false` for still wind. Both animations respect `weather_animation` and the device’s reduced-motion setting.
 
-In the large map's **1h** view, areas within the contiguous United States also show up to an hour ahead using NOAA HRRR simulated radar from the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/GIS/model.phtml), free with no account or API key. These are actual model frames at 15-minute intervals, interpolated between their valid times. The timeline heading stays **Forecast** throughout playback; the source attribution is under **Map Data**. Model predictions can differ from observed storm locations; the card does not slide the last radar image forward.
+**Open the map** to see the last two hours of radar observations and to move through the timeline. The large map zooms in when precipitation is nearby.
+
+In the contiguous US, the open map’s **1h** view can show up to an hour of NOAA HRRR simulated radar from the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/GIS/model.phtml), free with no account or API key. These are actual model frames at 15-minute intervals, interpolated between their valid times. Look under **Map Data** for the source. The model can place storms differently from the radar observations.
 
 The forecast uses one completed model run, checked every ten minutes while this map is open and visible. Runs older than six hours, observations older than thirty minutes, failed forecast tiles, and views outside the model's coverage leave the timeline on observed radar. This short forecast requires the live map; with custom base tiles or without WebGL, the 1h view shows observations only. The **12h** view continues to use its regional and global precipitation forecasts.
 
@@ -296,20 +301,25 @@ Your other settings stay in place, so turning `local_only` off brings them all b
 
 ## A weather dashboard
 
-From Home Assistant 2026.5, **Settings → Dashboards → Add dashboard** offers iWeather among the community dashboards: the card over a whole view, on your first weather entity. Edit it afterwards like any dashboard.
+In Home Assistant 2026.5 or later, open **Settings → Dashboards → Add dashboard** and choose iWeather. It creates a panel view with a Full page card and picks an available weather entity, preferring one with forecasts. You can change the entity in the card editor.
 
 ## Card sizes
 
-In a sections dashboard, **Expanded** starts at full width and six rows. Resize it from a strip one row tall to the whole section, and as narrow as three columns:
+| Layout | Starting size in a Sections dashboard | Height in a masonry view |
+|---|---|---|
+| Expanded | 12 columns × 6 rows | 700 px |
+| Full page | 12 columns, height follows content | Height follows content |
+| [Home view](#the-home-view) | 6 columns × 6 rows | Square |
+| Compact | 12 columns × 3 rows | 180 px |
+| Strip | 12 columns × 1 row | 56 px |
 
-- **1 row:** one line: the place name at the start, the temperature and condition parted by a bar ("64° | Sunny"), and from 400 px wide the high and low at the end. Narrower, the high and low go first, then the condition below 200 px, then the place below 150 px, leaving the temperature.
-- **2 rows:** the same, headed by Home Assistant's name for its home in small capitals after a location arrow, left out when it matches the place name. From about 420 px wide the coming hours sit beside them. Narrow cards give the condition a line of its own.
-- **3 rows and up:** the current conditions over the hourly forecast. A wide card three rows tall sets them side by side, and the daily forecast is added once the card is tall enough.
-- **Narrow cards** (under 200 px, three or four columns): the conditions stacked, and from about 300 px tall the coming hours listed under them. These cards are too narrow for the forecast's switch, so they show conditions.
+Resize **Expanded** down to three columns or one row. At 320 px tall and above, you can scroll through the hourly and daily forecasts. Shorter cards and cards under 200 px wide hide the daily list.
 
-The sky keeps its proportions at every size. It scales with the card's longer side, so a wide card shows less of the top of the sky and cuts off the highest clouds and the sun, with the sun's glow still reaching in. The moon sits at the same share of the card's width and height whatever its shape. Rain and snow fall equally dense on a small card or a large one.
+- **One row** shows current weather. Below 400 px wide, the high and low disappear. Below 200 px, the condition disappears too. Under 150 px, only the temperature remains.
+- **Two rows** can fit the hourly forecast beside current conditions from 420 px wide.
+- **Three rows or more** usually show the hourly forecast below current conditions. Wide cards can show it alongside them. Below 200 px wide, hours stack vertically once the card reaches 300 px tall.
 
-Without a dashboard-assigned height, including in the editor preview and masonry views, `strip` uses 56 px, `compact` uses 180 px and `expanded` uses 700 px to fit its hourly and daily panels. Compact is a city tile with the location at upper left, temperature at upper right, and conditions and high/low along the bottom. It shows “My Location” and the home name for home, or the time in the configured `time_zone` for another place. It has no hourly or daily panels, and defaults to three rows in a sections grid. `strip` is the 1-row line above wherever the card sits, in a stack or a masonry view as well as a sections grid, where it takes one row and as few as three columns. It has no hourly or daily panels either. Below 320 px tall, Expanded hides the daily list and fits the hourly forecast where it has room. The `page` layout takes at least six columns and sets its own height from its content, unless it sits in a panel view or has rows or a height, where it scrolls in place. Set `--iweather-height` in a theme or with card-mod to override the default height.
+For a fixed height outside a grid, set `--iweather-height` in a theme or with card-mod. A [Full page](#the-full-page-layout) card in a panel view fills the screen and scrolls in place.
 
 The editor’s **Interactions** section uses Home Assistant’s native action pickers for **Tap**, **Hold**, and **Double tap**. Choose Navigate to send the user to a dashboard or subview, or choose another supported Home Assistant action. In Compact and Strip, the whole card responds to these gestures, and Interactions appears directly below Layout. The default tap opens the weather entity’s details; hold and double tap do nothing until configured.
 

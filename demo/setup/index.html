@@ -57,7 +57,7 @@ pnpm build</code></pre>
 
       <h2 id="add">Add the card to a dashboard</h2>
       <p>Edit your dashboard, select <strong>Add card</strong>, then choose <strong>iWeather</strong>. The picker starts with <strong>Full page</strong> and suggests a weather entity. Check that it’s the one you want, then save.</p>
-      <p>To use YAML, paste these two lines into the card’s code editor and replace <code>weather.home</code> with your weather entity ID. YAML defaults to <strong>Expanded</strong>.</p>
+      <p>For <strong>Expanded</strong>, paste these two lines into the card’s code editor and replace <code>weather.home</code> with your weather entity ID.</p>
       <pre><code class="language-yaml">type: custom:iweather-card
 entity: weather.home</code></pre>
       <p>For a full page with radar and historical averages, use this configuration. Change the town and entity to match your forecast.</p>
@@ -70,17 +70,19 @@ map: rainviewer</code></pre>
       <p>Tiles appear when they have data. Open <strong>Data sources</strong> in the editor to see which readings your weather entity is missing and choose sensors to supply them.</p>
 
       <h2 id="layouts">Choose a layout</h2>
-      <p>Select a layout to try it in the demo. The code under each name is its <code>weather_layout</code> value.</p>
+      <p>Select a layout to try it in the demo. The code under each name is its <code>weather_layout</code> value. See <a href="../docs/configuration/#card-sizes">card sizes</a> for dashboard dimensions.</p>
       <table class="layout-table">
         <thead><tr><th scope="col">Layout</th><th scope="col">What you’ll see</th></tr></thead>
         <tbody>
           <tr><td><a href="../#layout=compact">Compact</a><code>compact</code></td><td>A small tile with the location, temperature, conditions and today’s high and low.</td></tr>
           <tr><td><a href="../#layout=strip">Strip</a><code>strip</code></td><td>Current weather on one line. Wider cards also show the high and low.</td></tr>
           <tr><td><a href="../#layout=homeview">Home view</a><code>homeview</code></td><td>A large temperature and clock. Swipe the bottom row to switch between the next four days and current readings.</td></tr>
-          <tr><td><a href="../#layout=expanded">Expanded</a><code>expanded</code></td><td>Current conditions above hourly and daily forecasts.</td></tr>
+          <tr><td><a href="../#layout=expanded">Expanded</a><code>expanded</code></td><td>Current conditions and hourly and daily forecasts. Short cards hide the daily list.</td></tr>
           <tr><td><a href="../#layout=page">Full page</a><code>page</code></td><td>Alerts, forecasts and detail tiles, with an optional weather map. Use a panel view to fill the screen.</td></tr>
         </tbody>
       </table>
+
+      <p>YAML defaults to <strong>Expanded</strong>. Older cards with <code>weather_layout: auto</code> also use Expanded. For one line of weather, choose <strong>Strip</strong>.</p>
 
       <h2 id="online">Online data and privacy</h2>
       <p>Full page can send the forecast location to Open-Meteo for missing readings, air quality and climate averages. In the US, it can also fetch alerts from the National Weather Service. The online map requests radar, forecasts and map tiles for the area in view. Your browser contacts these services directly. The other layouts get their weather from Home Assistant.</p>

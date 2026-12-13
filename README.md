@@ -80,7 +80,7 @@ If your weather station only reports current conditions, [add a forecast provide
 |---|---|---|
 | [Strip](https://sitapix.github.io/iweather-card/#layout=strip) | `strip` | Current conditions on one line |
 | [Compact](https://sitapix.github.io/iweather-card/#layout=compact) | `compact` | A small tile with the temperature, conditions and today’s high and low |
-| [Expanded](https://sitapix.github.io/iweather-card/#layout=expanded) | `expanded` | Current conditions above hourly and daily forecasts |
+| [Expanded](https://sitapix.github.io/iweather-card/#layout=expanded) | `expanded` | Hourly and daily forecasts, with fewer details in short rows |
 | [Home view](https://sitapix.github.io/iweather-card/#layout=homeview) | `homeview` | A large clock and temperature with a row of readings or a four-day forecast |
 | [Full page](https://sitapix.github.io/iweather-card/#layout=page) | `page` | Forecasts, alerts, detail tiles and an optional weather map |
 

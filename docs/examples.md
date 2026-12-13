@@ -2,7 +2,17 @@
 
 Replace `weather.home` with your weather entity ID. Paste a card example into the dashboard card’s code editor. The whole-page example goes in the dashboard’s raw configuration.
 
-You can also choose **Compact**, **Home view**, **Expanded**, **Full page** or **Wall tablet** under **Quick setup** in the visual editor. A preset changes the presentation and keeps your data sources, units, actions, privacy settings, tiles and dashboard sizing. **Undo** is available until your next edit.
+**Quick setup** offers Compact, Home view, Expanded, Full page and Wall tablet. Wall tablet is a Full page preset. Presets keep your data sources, units, actions, privacy settings, tiles and dashboard size. You can undo a preset until your next edit.
+
+## A single row of weather
+
+Choose **Strip** under **Layout** for one line of current weather. Wider cards also show today’s high and low.
+
+```yaml
+type: custom:iweather-card
+entity: weather.home
+weather_layout: strip
+```
 
 ## A small city tile
 
@@ -15,11 +25,11 @@ weather_layout: compact
 place_name: Home
 ```
 
-Compact takes three rows in a sections dashboard. Resize it with Home Assistant's layout controls.
+Compact starts at three rows in a Sections dashboard. See [card sizes](configuration.md#card-sizes) for the other layouts.
 
 ## A clock and forecast for a bedside display
 
-Home view puts a clock and a large temperature above four columns. This example starts with current readings. Swipe the row to see the next four days, or tap a column for details.
+Home view starts with the next four days. Set `homeview_row: details` to start with current readings instead. Swipe to switch or tap a column for details.
 
 ```yaml
 type: custom:iweather-card
@@ -30,7 +40,7 @@ homeview_row: details
 
 ## Weather beside your other cards
 
-A forecast for the next 24 hours and five days. Tap a forecast day to explore its details. Conditions, precipitation and wind each have a view in the hourly strip.
+This matches the **Expanded** preset in Quick setup. For up to ten days, remove `forecast_days`. Tap a day for its forecast or switch the hourly panel between conditions, precipitation and wind.
 
 ```yaml
 type: custom:iweather-card
@@ -64,7 +74,7 @@ You can also choose **iWeather** when creating a community dashboard. Its strate
 
 ## A wall tablet
 
-Larger text, fewer forecast days, and lower rendering demands. This is the editor's **Wall tablet** starting point. Use it inside a panel view as above; it also works as a card on an existing dashboard.
+The **Wall tablet** preset uses larger text and low-power animation. Use this card in a panel view or add it to an existing dashboard.
 
 ```yaml
 type: custom:iweather-card
@@ -82,7 +92,7 @@ For a still sky, add `weather_animation: false`. iWeather also follows the devic
 
 ## Your weather station, with a forecast provider
 
-Keep the forecast from your integration while using observations from your yard. Only add sensors you have. Sensor units are converted before display; a missing or unavailable override leaves the weather entity's reading in place.
+Use your weather integration for forecasts and sensors in your yard for current readings. Keep only the sensors you have. If a sensor becomes unavailable, the card falls back to the weather entity’s reading.
 
 ```yaml
 type: custom:iweather-card
@@ -96,7 +106,7 @@ wind_bearing_entity: sensor.wind_direction
 pressure_entity: sensor.outdoor_pressure
 ```
 
-If your main weather entity is an observation-only station, set `forecast_entity: weather.forecast_home` to a second weather entity that supplies forecasts. The editor shows the forecast types advertised by the two configured sources. This describes their capabilities; a provider can still be temporarily unable to return data.
+If your station is already a weather entity, select it as `entity` and set `forecast_entity: weather.forecast_home` to a second entity with forecasts. The editor lists the forecast types each provider supports.
 
 ## Home Assistant data only
 
@@ -130,6 +140,7 @@ Add an air quality or other sensor in the editor to show more. Tiles without rea
 | Missing detail tile | The tile needs a reading. Use **Data sources** to add an appropriate sensor, and check the tile is selected under **Full page → Tiles**. |
 | Missing map or air quality in local-only mode | These need your own sources. Online radar and automatic air quality are disabled in this mode. |
 | Card cannot load after a manual install | Copy **every** file from `dist/` into the same folder, then reload. Copying only the main JavaScript file leaves assets and languages missing. |
+| Card taller after updating | Older Automatic cards now use Expanded. For current conditions alone, choose Compact or Strip. See [card sizes](configuration.md#card-sizes). |
 | Old appearance after updating | Update the resource URL's version suffix and reload; see [installation](../README.md#manual). |
 
 See [all configuration options](configuration.md) for units, custom map tiles, interaction actions and sensor details.
