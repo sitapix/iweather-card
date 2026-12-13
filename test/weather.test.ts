@@ -961,7 +961,7 @@ test('the editor shows what applies and writes only what differs from the defaul
   const titles = (context: Parameters<typeof schemaFor>[0]) =>
     schemaFor(context).flatMap(item => (item.title ? [item.title] : []));
   for (const title of ['Full page', 'Map and online services', 'Alerts and sensors']) {
-    assert.equal(titles({ layout: 'auto' }).includes(title), false, title);
+    assert.equal(titles({ layout: 'expanded' }).includes(title), false, title);
     assert.ok(titles({ layout: 'page' }).includes(title), title);
   }
   const page = (context: Parameters<typeof schemaFor>[0]) => JSON.stringify(schemaFor({ layout: 'page', ...context }));

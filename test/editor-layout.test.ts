@@ -1,13 +1,25 @@
 import { expect, test } from 'vitest';
-import { type WeatherLayout, normalizeConfig } from '../src/card/config.ts';
+import { type WeatherLayout, isLayout, normalizeConfig } from '../src/card/config.ts';
 import { configFrom, contextOf, filled, formData, schemaFor } from '../src/card/editor-schema.ts';
+
+test('Expanded is the default and replaces Automatic on existing dashboards', () => {
+  const saved = { type: 'custom:iweather-card', entity: 'weather.home' };
+  const legacy = { ...saved, weather_layout: 'auto' };
+  expect(isLayout('auto')).toBe(false);
+  expect(normalizeConfig(saved).weather_layout).toBe('expanded');
+  expect(normalizeConfig(legacy)).toEqual(normalizeConfig(saved));
+  expect(formData(legacy)['weather_layout']).toBe('expanded');
+  expect(configFrom(formData(legacy))).toEqual(saved);
+  expect(legacy.weather_layout).toBe('auto');
+  expect(() => normalizeConfig({ ...saved, weather_layout: 'unknown' })).toThrow(/weather_layout/u);
+});
 
 test('the font dropdown and saved font name follow the selection in every layout', () => {
   const saved = { type: 'custom:iweather-card', entity: 'weather.home' };
   const form = formData(saved);
   expect(form['font']).toBe('auto');
   expect(configFrom(form)).toEqual(saved);
-  const layouts: WeatherLayout[] = ['auto', 'compact', 'strip', 'homeview', 'expanded', 'page'];
+  const layouts: WeatherLayout[] = ['compact', 'strip', 'homeview', 'expanded', 'page'];
   for (const weather_layout of layouts) {
     for (const font of ['auto', 'theme', 'rounded', 'custom']) {
       const data = { ...form, weather_layout, font, font_family: 'Times New Roman' };

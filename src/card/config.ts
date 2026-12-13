@@ -54,7 +54,7 @@ const PATTERNS: Readonly<Record<EntitySetting, RegExp>> = {
 };
 
 const WEATHER_MODES = ['auto', 'conditions', 'rain', 'wind'] as const;
-const WEATHER_LAYOUTS = ['auto', 'compact', 'strip', 'homeview', 'expanded', 'page'] as const;
+const WEATHER_LAYOUTS = ['compact', 'strip', 'homeview', 'expanded', 'page'] as const;
 export const FONT_OPTIONS = [
   { value: 'auto', label: 'Automatic' },
   { value: 'theme', label: 'Dashboard theme' },
@@ -217,7 +217,9 @@ export function currentConfig(config: Readonly<Record<string, unknown>>): Record
   const haptics = tapped['haptics'];
   const felt = typeof haptics === 'boolean' ? { ...tapped, haptics: haptics ? 'all' : 'off' } : tapped;
   // A sheet could cover the card and no more. It is the screen's sheet now.
-  return felt['sheet_style'] === 'card' ? { ...felt, sheet_style: 'sheet' } : felt;
+  const sheet = felt['sheet_style'] === 'card' ? { ...felt, sheet_style: 'sheet' } : felt;
+  // Older dashboards used Automatic for the forecast card.
+  return sheet['weather_layout'] === 'auto' ? { ...sheet, weather_layout: 'expanded' } : sheet;
 }
 
 // Fills defaults and rejects settings the card cannot honor, with messages HA shows on the card, in
@@ -253,7 +255,7 @@ export function normalizeConfig(saved: unknown): CardConfig {
     low_power: flag('low_power'),
     haptics: 'moon',
     weather_mode: 'auto',
-    weather_layout: 'auto',
+    weather_layout: CONFIG_DEFAULTS.weather_layout,
     homeview_row: 'days',
     glass_strength: CONFIG_DEFAULTS.glass_strength,
     size: 'standard',

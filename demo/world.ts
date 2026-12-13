@@ -676,7 +676,7 @@ export function cardSettings({
   return {
     type: CARD_TYPE,
     entity: ENTITY,
-    ...(layout === 'auto' ? {} : { weather_layout: layout }),
+    weather_layout: layout,
     ...(layout === 'page' ? { map: 'rainviewer', averages: 'open-meteo' } : {}),
     ...(layout === 'page' && alert ? { alert_entities: [ALERTS] } : {}),
     ...(layout === 'homeview' && glass !== GLASS_DEFAULTS.glass_refraction ? { glass_refraction: glass } : {}),

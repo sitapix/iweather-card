@@ -7,7 +7,7 @@
   "The visual editor could not load. Use the code editor.": "無法載入視覺編輯器。請使用文字編輯器。",
   "Weather entity": "天氣實體",
   "Layout": "版面配置",
-  "Automatic fits the space on your dashboard. Expanded shows hourly and daily forecasts. Full page adds alerts and detail tiles.": "「自動」會配合儀表板空間調整版面。「展開」顯示逐時與逐日預報，「整頁」還會顯示警報與詳細資訊方塊。",
+  "Expanded shows hourly and daily forecasts. Full page adds alerts and detail tiles.": "「展開」顯示逐時與逐日預報，「整頁」還會顯示警報與詳細資訊方塊。",
   "Automatic": "自動",
   "Compact": "精簡",
   "Strip": "單行",

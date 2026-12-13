@@ -3,6 +3,17 @@ import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
 import { DOCS, anchorOf, headingsOf, htmlOf, linkFrom, markdownOf, navOf } from '../demo/docs.ts';
 
+test('the README and setup guide link to every layout in the demo', () => {
+  const demo = readFileSync(new URL('../demo/index.html', import.meta.url), 'utf8');
+  const options = new Set([...demo.matchAll(/name="layout" value="([a-z]+)"/gu)].map(match => match[1]));
+  assert.ok(options.size);
+  for (const file of ['../README.md', '../demo/setup/index.html']) {
+    const text = readFileSync(new URL(file, import.meta.url), 'utf8');
+    const layouts = new Set([...text.matchAll(/#layout=([a-z]+)/gu)].map(match => match[1]));
+    assert.deepEqual(layouts, options, file);
+  }
+});
+
 const REPOSITORY = 'https://github.com/sitapix/iweather-card';
 const page = (slug: string) => {
   const found = DOCS.find(each => each.slug === slug);

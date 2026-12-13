@@ -28,7 +28,7 @@ import { ELEVATION, solarElevation, sunEvents } from '../sky/sun.ts';
 export const WEATHER_DEFAULTS = Object.freeze({
   weather_scene: true,
   weather_animation: true,
-  weather_layout: 'auto',
+  weather_layout: 'expanded',
   show_daily: true,
   forecast_days: 10,
   show_forecast: true,

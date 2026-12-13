@@ -7,7 +7,7 @@
   "The visual editor could not load. Use the code editor.": "Visuaalista editoria ei voitu ladata. Käytä koodieditoria.",
   "Weather entity": "Sääentiteetti",
   "Layout": "Asettelu",
-  "Automatic fits the space on your dashboard. Expanded shows hourly and daily forecasts. Full page adds alerts and detail tiles.": "Automaattinen mukautuu hallintapaneelin tilaan. Laajennettu näyttää tunti- ja päiväennusteet. Koko sivu lisää varoitukset ja tietoruudut.",
+  "Expanded shows hourly and daily forecasts. Full page adds alerts and detail tiles.": "Laajennettu näyttää tunti- ja päiväennusteet. Koko sivu lisää varoitukset ja tietoruudut.",
   "Automatic": "Automaattinen",
   "Compact": "Kompakti",
   "Strip": "Palkki",

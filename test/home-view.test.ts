@@ -282,7 +282,7 @@ const formOf = (layout: string, settings: Record<string, unknown> = {}) =>
   form({ weather_layout: layout, ...settings });
 
 test('a forecast’s length and view show with the forecast', () => {
-  for (const layout of ['auto', 'expanded', 'page']) {
+  for (const layout of ['expanded', 'page']) {
     const shown = formOf(layout);
     for (const name of ['forecast_hours', 'forecast_days', 'weather_mode']) assert.ok(shown.includes(name), name);
     assert.ok(!formOf(layout, { show_forecast: false }).includes('forecast_hours'), layout);
@@ -295,7 +295,7 @@ test('a forecast’s length and view show with the forecast', () => {
 });
 
 test('a name hidden asks for no name, and a sky off for nothing of the sky', () => {
-  for (const layout of ['auto', 'compact', 'strip', 'expanded', 'page']) {
+  for (const layout of ['compact', 'strip', 'expanded', 'page']) {
     const unnamed = formOf(layout, { show_name: false });
     assert.ok(unnamed.includes('show_name') && !unnamed.includes('name') && !unnamed.includes('place_name'), layout);
     const still = formOf(layout, { weather_scene: false });
