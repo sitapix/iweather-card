@@ -378,9 +378,7 @@ test('Expanded fits short rows without switching layouts', async () => {
   }
 });
 
-// A dashboard that leaves the height to the card, as a masonry view and the editor's preview do:
-// at its own height Expanded fits its hours whole, the chance under each symbol included,
-// and however wide it is its hours' panel lies under the conditions, across the card.
+// In masonry views the two panels share the same edges. Each side takes up to 5% in padding.
 const OWN_HEIGHT_WIDTHS = [340, 420, 500, 640, 720] as const,
   ACROSS = 0.9;
 test('Expanded at its own height keeps each hour’s chance clear of its value', async () => {
@@ -404,7 +402,11 @@ test('Expanded at its own height keeps each hour’s chance clear of its value',
       bounds = card.getBoundingClientRect(),
       conditions = part(card, '.current').getBoundingClientRect();
     expect(inside(panel, bounds), `${width}px`).toBe(true);
-    expect(panel.width, `${width}px`).toBeGreaterThan(bounds.width * ACROSS);
+    const daily = part(card, '.daily').getBoundingClientRect();
+    expect(panel.width, `${width}px`).toBeGreaterThanOrEqual(bounds.width * ACROSS);
+    expect(panel.left).toBeCloseTo(daily.left);
+    expect(panel.right).toBeCloseTo(daily.right);
+    expect(panel.bottom).toBeLessThanOrEqual(daily.top);
     expect(conditions.bottom, `${width}px`).toBeLessThanOrEqual(panel.top);
   }
   document.body.replaceChildren();
