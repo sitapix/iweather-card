@@ -22,7 +22,7 @@ const box = (section: number, columns: number, rows: number) => ({
   width: (columns * (section - 11 * 8)) / 12 + (columns - 1) * 8,
   height: rows * 64 - 8,
 });
-function hassFor([condition, elevation, temperature, cover]: (typeof SCENES)[number]): HomeAssistant {
+function hassFor([condition, elevation, temperature, cover]: (typeof SCENES)[number], future = 'sunny'): HomeAssistant {
   const hour = Math.floor(NOW / 3600000) * 3600000,
     wet = condition === 'rainy';
   const hourly = Array.from({ length: 24 }, (_, i) => ({
@@ -35,7 +35,7 @@ function hassFor([condition, elevation, temperature, cover]: (typeof SCENES)[num
   }));
   const daily = Array.from({ length: 10 }, (_, i) => ({
     datetime: new Date(NOW + i * 86400000).toISOString(),
-    condition: i ? 'sunny' : condition,
+    condition: i ? future : condition,
     temperature: temperature + 6,
     templow: temperature - 8,
   }));
@@ -149,7 +149,7 @@ const chanceOverlaps = (card: IWeatherCard) =>
 // machine several times as long.
 const MANY_CARDS = 60_000;
 // Every size of one section and layout, in each scene: what is wrong with each card.
-async function problems(section: number, layout: 'auto' | 'expanded') {
+async function problems(section: number) {
   const found: string[] = [];
   let moons = 0;
   for (const scene of SCENES) {
@@ -164,7 +164,7 @@ async function problems(section: number, layout: 'auto' | 'expanded') {
         card.setConfig({
           type: 'custom:iweather-card',
           entity: 'weather.home',
-          weather_layout: layout,
+          weather_layout: 'expanded',
           weather_animation: false,
           grid_options: { columns, rows },
         });
@@ -177,7 +177,7 @@ async function problems(section: number, layout: 'auto' | 'expanded') {
     await frames(3);
     for (const { card, columns, rows, width, height } of cards) {
       card.paint();
-      const name = `${columns}×${rows} on ${section}px, ${layout}, ${scene[0]}`,
+      const name = `${columns}×${rows} on ${section}px, Expanded, ${scene[0]}`,
         bounds = card.getBoundingClientRect(),
         current = part(card, '.current').getBoundingClientRect(),
         forecast = part(card, '.forecast'),
@@ -301,6 +301,7 @@ afterAll(() => {
 test('the grid offers every size from a one-row strip to the whole section', () => {
   const card = document.createElement('iweather-card');
   card.setConfig({ type: 'custom:iweather-card', entity: 'weather.home' });
+  expect(card.getCardSize()).toBe(14);
   expect(card.getGridOptions()).toEqual({ columns: 12, rows: 6, min_columns: 3, min_rows: 1 });
   card.setConfig({ type: 'custom:iweather-card', entity: 'weather.home', weather_layout: 'page' });
   expect(card.getGridOptions()).toEqual({ columns: 12, min_columns: 6, rows: 'auto' });
@@ -337,14 +338,52 @@ test('a card the grid sizes fills its cell; elsewhere it keeps a height of its o
   expect(card.getBoundingClientRect().height).toBe(280);
 });
 
-// A strip is one row's height wherever it sits, so it can go in a stack or a masonry view, and
-// draws there as a sections grid's one-row card does.
+test('Home view keeps the edges of the partly cloudy symbol visible', async () => {
+  const card = document.createElement('iweather-card');
+  card.style.width = '420px';
+  card.setConfig({
+    type: 'custom:iweather-card',
+    entity: 'weather.home',
+    weather_layout: 'homeview',
+    homeview_row: 'days',
+    weather_animation: false,
+  });
+  card.hass = hassFor(SCENES[2], 'partlycloudy');
+  document.body.replaceChildren(card);
+  onTestFinished(() => card.remove());
+  const icon = await vi.waitFor(() => part(card, '.home-item .home-symbol'));
+  const svg = icon.querySelector('svg');
+  if (!svg) throw new Error('Missing forecast icon');
+  // The cloud starts to the left of the viewBox and a ray ends to its right.
+  const bounds = svg.getBBox();
+  expect(bounds.x).toBeLessThan(0);
+  expect(bounds.x + bounds.width).toBeGreaterThan(svg.viewBox.baseVal.width);
+  for (const element of [icon, svg]) expect(getComputedStyle(element).overflowX).toBe('visible');
+});
+
+test('Expanded fits short rows without switching layouts', async () => {
+  const card = document.createElement('iweather-card');
+  card.layout = 'grid';
+  card.setConfig({ type: 'custom:iweather-card', entity: 'weather.home', weather_animation: false });
+  card.hass = hassFor(SCENES[1]);
+  document.body.replaceChildren(card);
+  onTestFinished(() => card.remove());
+  await vi.waitFor(() => expect(card.root.querySelector('.day')).toBeTruthy());
+  for (const height of [319, 320, 319]) {
+    card.style.cssText = `width:390px;height:${height}px`;
+    await frames(2);
+    expect(part(card, '.weather').getAttribute('data-layout')).toBe('expanded');
+    expect(part(card, '.forecast').getBoundingClientRect().height).toBeGreaterThan(0);
+    expect(part(card, '.daily').getBoundingClientRect().height > 0).toBe(height >= 320);
+  }
+});
+
 // A dashboard that leaves the height to the card, as a masonry view and the editor's preview do:
-// at its own height an automatic card fits its hours whole, the chance under each symbol included,
+// at its own height Expanded fits its hours whole, the chance under each symbol included,
 // and however wide it is its hours' panel lies under the conditions, across the card.
 const OWN_HEIGHT_WIDTHS = [340, 420, 500, 640, 720] as const,
   ACROSS = 0.9;
-test('an automatic card at its own height keeps each hour’s chance clear of its value', async () => {
+test('Expanded at its own height keeps each hour’s chance clear of its value', async () => {
   const cards = OWN_HEIGHT_WIDTHS.map(width => {
     const card = document.createElement('iweather-card');
     card.style.cssText = `width:${width}px`;
@@ -358,7 +397,8 @@ test('an automatic card at its own height keeps each hour’s chance clear of it
   });
   await frames(2);
   for (const card of cards) {
-    const { width } = card.getBoundingClientRect();
+    const { width, height } = card.getBoundingClientRect();
+    expect(height).toBe(700);
     expect(chanceOverlaps(card), `${width}px`).toBe(false);
     const panel = part(card, '.forecast').getBoundingClientRect(),
       bounds = card.getBoundingClientRect(),
@@ -405,55 +445,53 @@ test('a strip keeps one row’s height outside the grid, on one line', { timeout
   card.remove();
 });
 
-for (const section of SECTIONS)
-  for (const layout of ['auto', 'expanded'] as const) {
-    test(`every size fits a ${section}px section (${layout})`, { timeout: MANY_CARDS }, async () => {
-      const { found, moons } = await problems(section, layout);
-      expect(found).toEqual([]);
-      expect(moons).toBeGreaterThan(0);
-    });
-    // As wide as a system's type gets: what fits above must fit here too.
-    test(`every size fits a ${section}px section in wide type (${layout})`, { timeout: MANY_CARDS }, async () => {
-      const { style } = document.documentElement,
-        type = style.getPropertyValue('--iweather-font-family');
-      style.setProperty('--iweather-font-family', 'Verdana,"DejaVu Sans"');
-      const { found } = await problems(section, layout);
-      style.setProperty('--iweather-font-family', type);
-      expect(found).toEqual([]);
-    });
-  }
+for (const section of SECTIONS) {
+  test(`every size fits a ${section}px section`, { timeout: MANY_CARDS }, async () => {
+    const { found, moons } = await problems(section);
+    expect(found).toEqual([]);
+    expect(moons).toBeGreaterThan(0);
+  });
+  // As wide as a system's type gets: what fits above must fit here too.
+  test(`every size fits a ${section}px section in wide type`, { timeout: MANY_CARDS }, async () => {
+    const { style } = document.documentElement,
+      type = style.getPropertyValue('--iweather-font-family');
+    style.setProperty('--iweather-font-family', 'Verdana,"DejaVu Sans"');
+    const { found } = await problems(section);
+    style.setProperty('--iweather-font-family', type);
+    expect(found).toEqual([]);
+  });
+}
 
 // German's words for what the strip shows run longer than the room beside the switch.
-for (const layout of ['auto', 'expanded'] as const)
-  test(`a subtitle too long for the room beside the switch ends short of it (${layout})`, async () => {
-    const card = document.createElement('iweather-card'),
-      hass = hassFor(SCENES[1]);
-    card.style.cssText = 'width:320px;height:400px';
-    card.layout = 'grid';
-    card.setConfig({
-      type: 'custom:iweather-card',
-      entity: 'weather.home',
-      weather_layout: layout,
-      weather_animation: false,
-      weather_mode: 'rain',
-    });
-    card.hass = { ...hass, locale: { ...hass.locale, language: 'de' } };
-    document.body.append(card);
-    const words = await vi.waitFor(() => {
-        const found = card.root.querySelector('.measure > span');
-        expect(found?.textContent).toContain('Regenwahrscheinlichkeit');
-        return found;
-      }),
-      measure = words?.parentElement,
-      start = card.root.querySelector('.modes')?.getBoundingClientRect().left;
-    if (!words || !measure || start === undefined) throw new Error('Nothing to measure.');
-    const range = document.createRange();
-    range.selectNodeContents(words);
-    expect(range.getBoundingClientRect().right, 'too long to fit').toBeGreaterThan(start);
-    expect(getComputedStyle(measure).overflowX).toBe('hidden');
-    expect(measure.getBoundingClientRect().right).toBeLessThanOrEqual(start);
-    card.remove();
+test('a subtitle too long for the room beside the switch ends short of it', async () => {
+  const card = document.createElement('iweather-card'),
+    hass = hassFor(SCENES[1]);
+  card.style.cssText = 'width:320px;height:400px';
+  card.layout = 'grid';
+  card.setConfig({
+    type: 'custom:iweather-card',
+    entity: 'weather.home',
+    weather_layout: 'expanded',
+    weather_animation: false,
+    weather_mode: 'rain',
   });
+  card.hass = { ...hass, locale: { ...hass.locale, language: 'de' } };
+  document.body.append(card);
+  const words = await vi.waitFor(() => {
+      const found = card.root.querySelector('.measure > span');
+      expect(found?.textContent).toContain('Regenwahrscheinlichkeit');
+      return found;
+    }),
+    measure = words?.parentElement,
+    start = card.root.querySelector('.modes')?.getBoundingClientRect().left;
+  if (!words || !measure || start === undefined) throw new Error('Nothing to measure.');
+  const range = document.createRange();
+  range.selectNodeContents(words);
+  expect(range.getBoundingClientRect().right, 'too long to fit').toBeGreaterThan(start);
+  expect(getComputedStyle(measure).overflowX).toBe('hidden');
+  expect(measure.getBoundingClientRect().right).toBeLessThanOrEqual(start);
+  card.remove();
+});
 
 // The full layout from four columns: the hourly panel, the daily list and the map as one
 // block, the tiles around it, and the hourly panel's row level with the tiles beside it.

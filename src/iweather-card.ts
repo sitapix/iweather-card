@@ -104,7 +104,7 @@ const SWIPE = 30;
 // The layouts that show the weather now with no forecast panel under it.
 const ALONE: ReadonlySet<string> = new Set(['compact', 'strip', 'homeview']);
 // Masonry heights, in its 50px rows.
-const CARD_ROWS = { page: 16, expanded: 14, homeview: 8, compact: 4, strip: 1, other: 6 } as const;
+const CARD_ROWS = { page: 16, expanded: 14, homeview: 8, compact: 4, strip: 1 } as const;
 // A sections dashboard's size for the card in its 12 columns, and how small it may be made:
 // from a strip one row tall to the whole section, and as narrow as a quarter of it. The card
 // lays itself out for whatever size it is given (see the CSS); the full layout grows with its
@@ -114,7 +114,7 @@ const GRID = {
   compact: { columns: 12, min_columns: 6, rows: 3, min_rows: 2 },
   strip: { columns: 12, min_columns: 3, rows: 1, min_rows: 1 },
   homeview: { columns: 6, min_columns: 3, rows: 6, min_rows: 3 },
-  other: { columns: 12, rows: 6, min_columns: 3, min_rows: 1 },
+  expanded: { columns: 12, rows: 6, min_columns: 3, min_rows: 1 },
 } as const;
 // Columns of today's sections grid in each of the grid's before Home Assistant 2024.11.
 const OLD_GRID_COLUMN = 3;
@@ -194,8 +194,6 @@ function selectedFont({ font, font_family }: CardConfig): string {
   return '';
 }
 
-// Shorter than this, an expanded card's full-size hero and forecast don't both fit.
-const SHORT = 320;
 // Data an integration hasn't written for this long is shown as stale. Most write hourly or
 // more often, and Home Assistant notes each write even when nothing changed.
 const STALE = 3 * HOUR;
@@ -284,8 +282,6 @@ export class IWeatherCard extends HTMLElement {
   private _windowClass: WindowClass | undefined;
   // Too narrow for the forecast's switch (see NARROW): the forecast shows conditions.
   private _narrow: boolean | undefined;
-  // Shorter than an expanded card needs (see SHORT).
-  private _short: boolean | undefined;
   // Home Assistant's place for the card: 'grid' in a sections dashboard, 'panel' alone in a
   // panel view, unset in a masonry one.
   private _layout: string | undefined;
@@ -745,19 +741,12 @@ export class IWeatherCard extends HTMLElement {
         wide = this.config?.weather_layout !== 'page' && box.width > box.height * LANDSCAPE;
       const { width, height } = this.box(this, this.measureZoom()),
         narrow = width < NARROW,
-        short = height < SHORT,
         windowClass =
           width > 0 && height > 0 ? skyWindowClass(width, height, Math.max(screen.width, screen.height)) : undefined;
-      if (
-        wide !== this._wide ||
-        narrow !== this._narrow ||
-        short !== this._short ||
-        windowClass !== this._windowClass
-      ) {
+      if (wide !== this._wide || narrow !== this._narrow || windowClass !== this._windowClass) {
         this._wide = wide;
         this._windowClass = windowClass;
         this._narrow = narrow;
-        this._short = short;
         this.render();
       }
       // Marks drawn across the strip go by where its columns are.
@@ -991,12 +980,7 @@ export class IWeatherCard extends HTMLElement {
     safely(() => this.forecastPanel.drawStatus(update));
     this.parts.weather.dataset['daily'] = String(config.show_daily && update.days.length > 0);
     this.dataset['layout'] = config.weather_layout;
-    // An expanded card the dashboard has made short lays out as an automatic one, which fits
-    // its forecast to the height; elsewhere it scrolls, as it always has.
-    this.parts.weather.dataset['layout'] =
-      config.weather_layout === 'expanded' && this._short && this.hasAttribute('data-grid')
-        ? 'auto'
-        : config.weather_layout;
+    this.parts.weather.dataset['layout'] = config.weather_layout;
     safely(() => this.drawTiles(update));
     safely(() => this.forecastPanel.drawDaily(update));
     safely(() => this.forecastPanel.drawHours(update));
@@ -1568,13 +1552,11 @@ export class IWeatherCard extends HTMLElement {
   }
   // The full layout grows with its tiles, so it leaves the sections grid's rows alone.
   getCardSize(): number {
-    const layout = this.config?.weather_layout;
-    return layout === undefined || layout === 'auto' ? CARD_ROWS.other : CARD_ROWS[layout];
+    return CARD_ROWS[this.config?.weather_layout ?? 'expanded'];
   }
   // A sections dashboard's size for the card (see GRID).
   getGridOptions(): { columns: number; min_columns: number; rows: number | 'auto'; min_rows?: number } {
-    const layout = this.config?.weather_layout;
-    return { ...(layout === undefined || layout === 'auto' || layout === 'expanded' ? GRID.other : GRID[layout]) };
+    return { ...GRID[this.config?.weather_layout ?? 'expanded'] };
   }
   // The same, for sections dashboards before Home Assistant 2024.11, whose grid had a column for every
   // three of today's. A height of its own is left out, for the card's own height.

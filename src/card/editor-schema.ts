@@ -645,7 +645,7 @@ const advancedSection = (compact: boolean): FormSchemaItem =>
 // they change.
 export function schemaFor(context: Partial<EditorContext> = {}, say: EditorText = english): FormSchemaItem[] {
   const full: EditorContext = {
-    layout: context.layout ?? 'auto',
+    layout: context.layout ?? CONFIG_DEFAULTS.weather_layout,
     averages: context.averages ?? 'none',
     map: context.map ?? 'none',
     attributes: context.attributes,
@@ -671,7 +671,6 @@ export function schemaFor(context: Partial<EditorContext> = {}, say: EditorText 
       'weather_layout',
       'Layout',
       [
-        { value: 'auto', label: 'Automatic' },
         { value: 'compact', label: 'Compact' },
         { value: 'strip', label: 'Strip' },
         { value: 'homeview', label: 'Home view' },
@@ -685,7 +684,7 @@ export function schemaFor(context: Partial<EditorContext> = {}, say: EditorText 
           ? 'Current weather in one row. Wider cards also show today’s high and low.'
           : compact
             ? 'A small tile with the location, temperature, conditions and today’s high and low.'
-            : 'Automatic fits the space on your dashboard. Expanded shows hourly and daily forecasts. Full page adds alerts and detail tiles.',
+            : 'Expanded shows hourly and daily forecasts. Full page adds alerts and detail tiles.',
     ),
     ...(home
       ? [homeSection(columnsFor(full.narrow), full), actionsSection(false)]
@@ -780,7 +779,7 @@ export function contextOf(
 ): EditorContext {
   const { weather_layout: layout, averages_source: averages, map, tiles } = data;
   return {
-    layout: isLayout(layout) ? layout : 'auto',
+    layout: isLayout(layout) ? layout : CONFIG_DEFAULTS.weather_layout,
     averages: isAveragesSource(averages) ? averages : 'none',
     map: isMapSource(map) ? map : 'none',
     attributes,

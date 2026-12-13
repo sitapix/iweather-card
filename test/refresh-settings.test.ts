@@ -71,6 +71,6 @@ test('refresh controls stay in a collapsed section under online services with bo
     assert.match(refresh.schema.at(-1)?.helper ?? '', /Open-Meteo for missing forecast data/u);
     assert.doesNotMatch(services?.schema?.find(item => item.name === 'open_meteo_forecast')?.helper ?? '', /hourly/u);
   }
-  for (const layout of ['auto', 'compact', 'expanded'] as const)
+  for (const layout of ['compact', 'expanded'] as const)
     assert.ok(!JSON.stringify(schemaFor({ layout })).includes('refresh_minutes'));
 });

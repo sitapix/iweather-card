@@ -7,7 +7,7 @@
   "The visual editor could not load. Use the code editor.": "ビジュアルエディタを読み込めませんでした。コードエディタを使用してください。",
   "Weather entity": "天気エンティティ",
   "Layout": "レイアウト",
-  "Automatic fits the space on your dashboard. Expanded shows hourly and daily forecasts. Full page adds alerts and detail tiles.": "「自動」はダッシュボードの空きスペースに合わせます。「拡張」は時間別・日別予報を表示し、「全ページ」では警報や詳細タイルも表示します。",
+  "Expanded shows hourly and daily forecasts. Full page adds alerts and detail tiles.": "「拡張」は時間別・日別予報を表示し、「全ページ」では警報や詳細タイルも表示します。",
   "Automatic": "自動",
   "Compact": "コンパクト",
   "Strip": "1行",

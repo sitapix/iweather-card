@@ -7,7 +7,7 @@
   "The visual editor could not load. Use the code editor.": "Den visuella redigeraren kunde inte läsas in. Använd kodredigeraren.",
   "Weather entity": "Väderentitet",
   "Layout": "Layout",
-  "Automatic fits the space on your dashboard. Expanded shows hourly and daily forecasts. Full page adds alerts and detail tiles.": "Automatiskt anpassar sig till utrymmet på kontrollpanelen. Utökad visar tim- och dygnsprognoser. Helsida lägger till varningar och detaljrutor.",
+  "Expanded shows hourly and daily forecasts. Full page adds alerts and detail tiles.": "Utökad visar tim- och dygnsprognoser. Helsida lägger till varningar och detaljrutor.",
   "Automatic": "Automatiskt",
   "Compact": "Kompakt",
   "Strip": "Remsa",

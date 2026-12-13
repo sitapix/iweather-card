@@ -270,11 +270,17 @@ legend,
   border-radius: 11px;
   background: var(--chip);
 }
-/* Keep all six layouts one click away when the controls have their own column. */
+/* Group the two forecast layouts above the three smaller cards. */
 .segments[data-name='layout'] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   grid-auto-flow: row;
   gap: 2px;
+}
+.segments[data-name='layout'] label {
+  grid-column: span 2;
+}
+.segments[data-name='layout'] label:nth-child(-n + 2) {
+  grid-column: span 3;
 }
 .segments label,
 .tiles label {

@@ -9,7 +9,19 @@ A weather card for Home Assistant with an animated sky, hourly forecasts and up 
 
 [Try the demo](https://sitapix.github.io/iweather-card/) · [Install](#install) · [Layouts](#layouts) · [Examples](docs/examples.md) · [Settings](docs/configuration.md) · [Privacy](#what-leaves-your-browser)
 
-<img src="docs/images/hero.webp" alt="Full page at sunset with hourly and daily forecasts, radar and weather readings." width="100%">
+<p align="center">
+  <a href="docs/images/hero.webp"><img src="docs/images/hero.webp" alt="Full page at sunset with hourly and daily forecasts, radar and weather readings." width="41%"></a>
+  <a href="docs/images/home-day.webp"><img src="docs/images/home-day.webp" alt="Home view by day, with the clock and temperature above readings for rain, wind, humidity and air quality." width="26%"></a>
+  <a href="docs/images/home-night.webp"><img src="docs/images/home-night.webp" alt="Home view at night, with the next four days’ forecasts below the temperature." width="26%"></a>
+</p>
+
+<p align="center">
+  <a href="docs/images/sky-sunny.webp"><img src="docs/images/sky-sunny.webp" alt="Sunlight in a clear blue sky." width="11%"></a>
+  <a href="docs/images/sky-rain.webp"><img src="docs/images/sky-rain.webp" alt="Rain streaks across the sky and droplets run down the forecast panels." width="11%"></a>
+  <a href="docs/images/sky-snow.webp"><img src="docs/images/sky-snow.webp" alt="Snow falls beneath low clouds." width="11%"></a>
+  <a href="docs/images/sky-night.webp"><img src="docs/images/sky-night.webp" alt="The moon and stars on a clear night." width="11%"></a>
+  <a href="docs/images/sizes.webp"><img src="docs/images/sizes.webp" alt="Nine dashboard sizes, from one line of current weather to wide cards with room for the forecast." width="47%"></a>
+</p>
 
 </div>
 
@@ -37,7 +49,7 @@ For updates, replace the files and change the version in the resource URL to for
 
 Edit your dashboard and choose **Add card → iWeather**. The editor starts with **Full page**. Check the suggested weather entity and save.
 
-YAML defaults to **Automatic**. Replace `weather.home` with your entity ID.
+YAML defaults to **Expanded**. Replace `weather.home` with your entity ID.
 
 ```yaml
 type: custom:iweather-card
@@ -66,7 +78,6 @@ If your weather station only reports current conditions, [add a forecast provide
 
 | Try it in the demo | `weather_layout` | What you get |
 |---|---|---|
-| [Automatic](https://sitapix.github.io/iweather-card/#layout=auto) | `auto` | More forecast detail as you resize the card |
 | [Strip](https://sitapix.github.io/iweather-card/#layout=strip) | `strip` | Current conditions on one line |
 | [Compact](https://sitapix.github.io/iweather-card/#layout=compact) | `compact` | A small tile with the temperature, conditions and today’s high and low |
 | [Expanded](https://sitapix.github.io/iweather-card/#layout=expanded) | `expanded` | Current conditions above hourly and daily forecasts |
@@ -74,27 +85,6 @@ If your weather station only reports current conditions, [add a forecast provide
 | [Full page](https://sitapix.github.io/iweather-card/#layout=page) | `page` | Forecasts, alerts, detail tiles and an optional weather map |
 
 In **Home view**, swipe the bottom row to switch between readings and the forecast.
-
-<p align="center">
-  <img src="docs/images/home-day.webp" alt="Home view by day, with the clock and temperature above readings for rain, wind, humidity and air quality." width="40%">
-  <img src="docs/images/home-night.webp" alt="Home view at night, with the next four days’ forecasts below the temperature." width="40%">
-</p>
-
-<details>
-<summary>More screenshots of the sky and dashboard sizes</summary>
-
-<p align="center">
-  <img src="docs/images/sky-sunny.webp" alt="Sunlight in a clear blue sky." width="24%">
-  <img src="docs/images/sky-rain.webp" alt="Rain streaks across the sky and droplets run down the forecast panels." width="24%">
-  <img src="docs/images/sky-snow.webp" alt="Snow falls beneath low clouds." width="24%">
-  <img src="docs/images/sky-night.webp" alt="The moon and stars on a clear night." width="24%">
-</p>
-
-<p align="center">
-  <img src="docs/images/sizes.webp" alt="Nine dashboard sizes, from one line of current weather to wide cards with room for the forecast." width="100%">
-</p>
-
-</details>
 
 [Wall tablet setup](docs/examples.md#a-wall-tablet) · [Card sizes](docs/configuration.md#card-sizes) · [Appearance](docs/configuration.md#appearance)
 

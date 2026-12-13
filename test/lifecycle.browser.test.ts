@@ -80,7 +80,7 @@ const redrawn = async (card: IWeatherCard) => {
 
 test('only compact and strip apply the tile sky when switching layouts', () => {
   const card = page({ weather_layout: 'compact' });
-  for (const layout of ['compact', 'strip', 'homeview', 'expanded', 'auto', 'page'] as const) {
+  for (const layout of ['compact', 'strip', 'homeview', 'expanded', 'page'] as const) {
     card.setConfig({ ...card.config, weather_layout: layout });
     const raw = card.scene.preset?.sky,
       background = card.scene.background;
@@ -1065,7 +1065,7 @@ test('a card taken off the page layout keeps none of its tiles, whatever redrew 
     expect(card.records.airSupply).toBeDefined();
     expect(card.root.querySelectorAll('.tiles > .tile').length).toBeGreaterThan(0);
   });
-  for (const layout of ['expanded', 'auto', 'compact', 'strip']) {
+  for (const layout of ['expanded', 'compact', 'strip']) {
     card.setConfig({ type: 'custom:iweather-card', entity: 'weather.home', weather_layout: 'page' });
     await vi.waitFor(() => {
       expect(card.records.airSupply).toBeDefined();

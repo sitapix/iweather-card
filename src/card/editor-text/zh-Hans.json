@@ -7,7 +7,7 @@
   "The visual editor could not load. Use the code editor.": "无法加载可视化编辑器。请使用代码编辑器。",
   "Weather entity": "天气实体",
   "Layout": "布局",
-  "Automatic fits the space on your dashboard. Expanded shows hourly and daily forecasts. Full page adds alerts and detail tiles.": "“自动”根据仪表盘空间调整布局。“展开”显示逐小时和逐日预报，“整页”还会显示预警和详情磁贴。",
+  "Expanded shows hourly and daily forecasts. Full page adds alerts and detail tiles.": "“展开”显示逐小时和逐日预报，“整页”还会显示预警和详情磁贴。",
   "Automatic": "自动",
   "Compact": "紧凑",
   "Strip": "单行",

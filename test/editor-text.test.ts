@@ -39,7 +39,7 @@ function wordsOf(items: readonly FormSchemaItem[], words = new Set<string>()): S
 }
 const everyWord = () => {
   const words = new Set([...OTHER_WORDS, ...SETUP_WORDS]);
-  for (const layout of ['auto', 'compact', 'strip', 'homeview', 'expanded', 'page'] as const)
+  for (const layout of ['compact', 'strip', 'homeview', 'expanded', 'page'] as const)
     for (const averages of ['none', 'sensor', 'open-meteo'] as const)
       for (const map of ['none', 'rainviewer', 'local'] as const)
         wordsOf(schemaFor({ layout, averages, map, attributes: { temperature: 1 } }), words);

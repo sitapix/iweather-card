@@ -26,7 +26,7 @@ Look up a YAML option, its default, and what it changes. The visual editor shows
 | Option | Default | Description |
 |---|---|---|
 | `entity` | required | Any `weather.*` entity |
-| `weather_layout` | `auto` | `auto`, `compact`, `strip` for one line, `homeview` for [a screen read from across a room](#the-home-view), `expanded`, or `page` for the full-page layout with detail tiles |
+| `weather_layout` | `expanded` | `compact`, `strip` for one line, `homeview` for [a screen read from across a room](#the-home-view), `expanded`, or `page` for the full-page layout with detail tiles |
 
 As you edit, the preview highlights the part of the card that changes and scrolls to it when the preview sits beside the form. Choose **Full page** to see **Map and online services** and **Alerts and sensors**.
 
@@ -300,7 +300,7 @@ From Home Assistant 2026.5, **Settings → Dashboards → Add dashboard** offers
 
 ## Card sizes
 
-In a sections dashboard the card defaults to the full width and six rows. Resize it from a strip one row tall to the whole section, and as narrow as three columns:
+In a sections dashboard, **Expanded** starts at full width and six rows. Resize it from a strip one row tall to the whole section, and as narrow as three columns:
 
 - **1 row:** one line: the place name at the start, the temperature and condition parted by a bar ("64° | Sunny"), and from 400 px wide the high and low at the end. Narrower, the high and low go first, then the condition below 200 px, then the place below 150 px, leaving the temperature.
 - **2 rows:** the same, headed by Home Assistant's name for its home in small capitals after a location arrow, left out when it matches the place name. From about 420 px wide the coming hours sit beside them. Narrow cards give the condition a line of its own.
@@ -309,7 +309,7 @@ In a sections dashboard the card defaults to the full width and six rows. Resize
 
 The sky keeps its proportions at every size. It scales with the card's longer side, so a wide card shows less of the top of the sky and cuts off the highest clouds and the sun, with the sun's glow still reaching in. The moon sits at the same share of the card's width and height whatever its shape. Rain and snow fall equally dense on a small card or a large one.
 
-Without a dashboard-assigned height, including in the editor preview and masonry views, `strip` uses 56 px, `compact` uses 180 px, `auto` uses 280 px and `expanded` uses 700 px to fit its hourly and daily panels. Compact is a city tile with the location at upper left, temperature at upper right, and conditions and high/low along the bottom. It shows “My Location” and the home name for home, or the time in the configured `time_zone` for another place. It has no hourly or daily panels, and defaults to three rows in a sections grid. `strip` is the 1-row line above wherever the card sits, in a stack or a masonry view as well as a sections grid, where it takes one row and as few as three columns. It has no hourly or daily panels either. In a sections grid, `expanded` needs about 320 px, and a card made shorter lays out as `auto`. The `page` layout takes at least six columns and sets its own height from its content, unless it sits in a panel view or has rows or a height, where it scrolls in place. Set `--iweather-height` in a theme or with card-mod to override the default height.
+Without a dashboard-assigned height, including in the editor preview and masonry views, `strip` uses 56 px, `compact` uses 180 px and `expanded` uses 700 px to fit its hourly and daily panels. Compact is a city tile with the location at upper left, temperature at upper right, and conditions and high/low along the bottom. It shows “My Location” and the home name for home, or the time in the configured `time_zone` for another place. It has no hourly or daily panels, and defaults to three rows in a sections grid. `strip` is the 1-row line above wherever the card sits, in a stack or a masonry view as well as a sections grid, where it takes one row and as few as three columns. It has no hourly or daily panels either. Below 320 px tall, Expanded hides the daily list and fits the hourly forecast where it has room. The `page` layout takes at least six columns and sets its own height from its content, unless it sits in a panel view or has rows or a height, where it scrolls in place. Set `--iweather-height` in a theme or with card-mod to override the default height.
 
 The editor’s **Interactions** section uses Home Assistant’s native action pickers for **Tap**, **Hold**, and **Double tap**. Choose Navigate to send the user to a dashboard or subview, or choose another supported Home Assistant action. In Compact and Strip, the whole card responds to these gestures, and Interactions appears directly below Layout. The default tap opens the weather entity’s details; hold and double tap do nothing until configured.
 

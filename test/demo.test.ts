@@ -169,8 +169,11 @@ test('the settings shown are the ones the card takes, and read as YAML', () => {
       '  - sensor.weather_alerts',
     ].join('\n'),
   );
-  assert.equal(yaml(cardSettings({ layout: 'auto', alert: true })), 'type: custom:iweather-card\nentity: weather.home');
-  for (const layout of ['page', 'expanded', 'auto', 'homeview', 'compact', 'strip'] as const) {
+  assert.equal(
+    yaml(cardSettings({ layout: 'expanded', alert: true })),
+    'type: custom:iweather-card\nentity: weather.home\nweather_layout: expanded',
+  );
+  for (const layout of ['page', 'expanded', 'homeview', 'compact', 'strip'] as const) {
     const settings = cardSettings({ layout, alert: true });
     assert.equal(normalizeConfig(settings).weather_layout, layout);
   }
@@ -190,7 +193,7 @@ test('Home view exports glass settings that reproduce the preview in Home Assist
     parsed: unknown = parse(yaml(off));
   assert.equal(normalizeConfig(parsed).glass_refraction, false);
   assert.equal('glass_strength' in off, false);
-  for (const layout of ['page', 'expanded', 'auto', 'compact', 'strip'] as const) {
+  for (const layout of ['page', 'expanded', 'compact', 'strip'] as const) {
     const defaults = cardSettings({ layout, alert: false });
     for (const glass of [true, false])
       assert.deepEqual(cardSettings({ layout, alert: false, glass, strength: 'clear' }), defaults);

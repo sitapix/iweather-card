@@ -7,7 +7,7 @@
   "The visual editor could not load. Use the code editor.": "비주얼 편집기를 불러올 수 없습니다. 코드 편집기를 사용하세요.",
   "Weather entity": "날씨 엔티티",
   "Layout": "레이아웃",
-  "Automatic fits the space on your dashboard. Expanded shows hourly and daily forecasts. Full page adds alerts and detail tiles.": "자동은 대시보드 공간에 맞춰 표시합니다. 확장은 시간별·일별 예보를 보여 주고, 전체 페이지는 기상 특보와 상세 타일도 표시합니다.",
+  "Expanded shows hourly and daily forecasts. Full page adds alerts and detail tiles.": "확장은 시간별·일별 예보를 보여 주고, 전체 페이지는 기상 특보와 상세 타일도 표시합니다.",
   "Automatic": "자동",
   "Compact": "소형",
   "Strip": "한 줄",

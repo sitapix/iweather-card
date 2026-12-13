@@ -1,7 +1,6 @@
 /* Outside a sized grid, percentage heights have nothing to resolve against. Give the
    surface a definite height, with room for the expanded forecast, before its children size. */
-:host{direction:ltr;display:block;width:100%;height:var(--iweather-height,280px);min-height:280px;min-width:0;container:card/size;border-radius:var(--ha-card-border-radius,12px);overflow:hidden;color:#fff;font-family:var(--iweather-selected-font,var(--iweather-font-family,system-ui)),sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:auto;-moz-osx-font-smoothing:auto}
-:host([data-layout=expanded]){height:var(--iweather-height,700px)}
+:host{direction:ltr;display:block;width:100%;height:var(--iweather-height,700px);min-height:280px;min-width:0;container:card/size;border-radius:var(--ha-card-border-radius,12px);overflow:hidden;color:#fff;font-family:var(--iweather-selected-font,var(--iweather-font-family,system-ui)),sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:auto;-moz-osx-font-smoothing:auto}
 :host([data-layout=compact]){height:var(--iweather-height,180px);min-height:0;border-radius:var(--ha-card-border-radius,24px)}
 :host([data-layout=strip]){height:var(--iweather-height,56px);min-height:0}
 /* The home view is square unless it is given a height. */
@@ -66,22 +65,22 @@
 /* A short card with the hours under the conditions sets the conditions in two columns, the
    temperature beside the place, condition, high and low, so the hours have room for their chance
    under each symbol as well. */
-@container card ((220px < height <= 300px) and (width >= 200px)) or ((300px < height < 340px) and (min-aspect-ratio: 1.8/1) and (min-width:440px)){
- .weather[data-layout=auto][data-forecast=true]{--forecast-height:150px}
- .weather[data-layout=auto][data-forecast=true] .current{display:grid;grid-template-columns:auto auto;column-gap:14px;align-items:center;justify-content:center}
- .weather[data-layout=auto][data-forecast=true] .location{grid-column:2;grid-row:1;justify-self:start;font-size:17px}
- .weather[data-layout=auto][data-forecast=true] .temperature{grid-column:1;grid-row:1 / span 3;font-size:56px}
- .weather[data-layout=auto][data-forecast=true] .condition{grid-column:2;grid-row:2;justify-self:start;margin:0;font-size:13px}
- .weather[data-layout=auto][data-forecast=true] .range{grid-column:2;grid-row:3;justify-self:start;margin:0;font-size:12px}
+@container card ((220px < height <= 300px) and (width >= 200px)) or ((300px < height < 320px) and (min-aspect-ratio: 1.8/1) and (min-width:440px)){
+ .weather[data-layout=expanded][data-forecast=true]{--forecast-height:150px}
+ .weather[data-layout=expanded][data-forecast=true] .current{display:grid;grid-template-columns:auto auto;column-gap:14px;align-items:center;justify-content:center}
+ .weather[data-layout=expanded][data-forecast=true] .location{grid-column:2;grid-row:1;justify-self:start;font-size:17px}
+ .weather[data-layout=expanded][data-forecast=true] .temperature{grid-column:1;grid-row:1 / span 3;font-size:56px}
+ .weather[data-layout=expanded][data-forecast=true] .condition{grid-column:2;grid-row:2;justify-self:start;margin:0;font-size:13px}
+ .weather[data-layout=expanded][data-forecast=true] .range{grid-column:2;grid-row:3;justify-self:start;margin:0;font-size:12px}
 }
 /* Shorter, the conditions are in two columns already (see above), and give the hours 15 px more for
    the chance. Taller, the hours' panel is as tall as its words and symbols need, which grow with
    the card's width, a chance under each symbol included. */
-@container card (170px <= height <= 220px) and (width >= 200px) and ((aspect-ratio < 9/5) or (width < 440px)){.weather[data-layout=auto][data-forecast=true]{--forecast-height:110px}}
-@container card (height > 300px){.weather[data-layout=auto]{--forecast-height:clamp(144px,max(38cqh,104px + 13.5cqw),190px)}}
-@container card (min-aspect-ratio: 1.8/1) and (min-height:180px) and (min-width:440px) and (not ((220px < height) and (height < 340px))){.weather{--pad:clamp(12px,3cqw,28px)}.hero{inset:0 57% 0 0;padding:12px}.forecast{left:43%;top:var(--pad-t);bottom:var(--pad-b);height:auto;--p-tr:var(--cr-tr);--p-bl:var(--p-base)}.current{display:flex}.temperature{font-size:clamp(48px,27cqh,96px)}.location{font-size:clamp(16px,7cqw,25px)}.condition,.range{font-size:13px}.forecast-header{flex-wrap:wrap}.hour{flex-basis:clamp(48px,8cqw,68px)}.forecast-content{padding-top:14px}.hours{align-items:center}.hour{gap:12px}.modes button{width:46px;height:34px}
+@container card (170px <= height <= 220px) and (width >= 200px) and ((aspect-ratio < 9/5) or (width < 440px)){.weather[data-layout=expanded][data-forecast=true]{--forecast-height:110px}}
+@container card (300px < height < 320px){.weather[data-layout=expanded]{--forecast-height:clamp(144px,max(38cqh,104px + 13.5cqw),190px)}}
+@container card (min-aspect-ratio: 1.8/1) and (min-height:180px) and (min-width:440px) and (not ((220px < height) and (height < 340px))){.weather{--pad:clamp(12px,3cqw,28px)}.hero{inset:0 57% 0 0;padding:12px}.forecast{left:43%;top:var(--pad-t);bottom:var(--pad-b);height:auto;--p-tr:var(--cr-tr);--p-bl:var(--p-base)}.current{display:flex}.temperature{font-size:clamp(48px,27cqh,96px)}.location{font-size:clamp(16px,7cqw,25px)}.condition,.range{font-size:13px}.forecast-header{flex-wrap:wrap}.hour{flex-basis:clamp(48px,8cqw,68px)}.forecast-content{padding-top:14px}.hours{align-items:center}.hour{gap:12px}.modes button{width:46px;height:34px}}
  /* The hours' panel as tall as what it holds, centred beside the conditions, the sky round it. */
- .weather[data-layout=auto] .forecast{height:fit-content;margin-block:auto}}
+@container card (min-aspect-ratio: 1.8/1) and (180px <= height <= 220px) and (min-width:440px){.weather[data-layout=expanded] .forecast{height:fit-content;margin-block:auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 .weather-content{position:relative;width:100%;height:100%;--daily-height:0px;--daily-gap:0px}
 .daily{display:none;position:absolute;left:var(--pad-l);right:var(--pad-r);bottom:var(--pad-b);height:var(--daily-height);--p-bl:var(--cr-bl);--p-br:var(--cr-br);pointer-events:auto;isolation:isolate}
@@ -95,49 +94,20 @@
 .range-track{--bar:5px;position:relative;height:var(--bar);border-radius:calc(var(--bar) / 2);background:#00000014}
 .range-fill{position:absolute;top:0;height:100%;border-radius:inherit;-webkit-mask:radial-gradient(circle at calc(var(--bar) / 2 + (100% - var(--bar)) * var(--p,-9)) 50%,#0000 calc(var(--bar) - .5px),#000 var(--bar));mask:radial-gradient(circle at calc(var(--bar) / 2 + (100% - var(--bar)) * var(--p,-9)) 50%,#0000 calc(var(--bar) - .5px),#000 var(--bar))}
 .range-current{position:absolute;top:0;height:100%;aspect-ratio:1;background:#fff;border-radius:50%;transform:translateX(-50%)}
-.weather[data-layout=expanded]{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent;--forecast-height:156px}
-.weather[data-layout=expanded][data-daily=true] .weather-content{min-height:700px}
-.weather[data-layout=expanded][data-daily=true] .weather-content{--daily-height:260px;--daily-gap:12px}
-.weather[data-layout=expanded][data-daily=true] .daily{display:block}
-.weather[data-layout=expanded][data-daily=true] .forecast{bottom:calc(var(--pad-b) + var(--daily-height) + var(--daily-gap));top:auto;left:var(--pad-l);height:var(--forecast-height);--p-bl:var(--p-base);--p-br:var(--p-base)}
-.weather[data-layout=expanded][data-daily=true] .hero{inset:0 0 calc(var(--forecast-height) + var(--pad-b) + var(--daily-height) + var(--daily-gap) + 6px);padding:16px var(--pad) 8px}
-.weather[data-layout=expanded] .current{display:flex}.weather[data-layout=expanded] .temperature{font-size:clamp(54px,20cqw,100px)}.weather[data-layout=expanded] .location{font-size:clamp(19px,5cqw,28px)}.weather[data-layout=expanded] .condition{font-size:17px}.weather[data-layout=expanded] .range{display:block;font-size:15px;margin-top:4px}
-@container card (min-height:480px){
- .weather[data-layout=auto][data-daily=true]{--forecast-height:clamp(148px,max(24cqh,104px + 13.5cqw),172px)}
- .weather[data-layout=auto][data-daily=true] .weather-content{--daily-height:clamp(120px,28cqh,260px);--daily-gap:12px}
- .weather[data-layout=auto][data-daily=true] .daily{display:block}
- .weather[data-layout=auto][data-daily=true] .forecast{bottom:calc(var(--pad-b) + var(--daily-height) + var(--daily-gap));--p-bl:var(--p-base);--p-br:var(--p-base)}
- .weather[data-layout=auto][data-daily=true] .hero{bottom:calc(var(--forecast-height) + var(--pad-b) + var(--daily-height) + var(--daily-gap) + 6px);padding-top:10px}
- .weather[data-layout=auto][data-daily=true] .temperature{font-size:clamp(48px,min(18cqw,40cqh),100px)}
- .weather[data-layout=auto][data-daily=true] .location{font-size:clamp(16px,5cqw,26px)}
- .weather[data-layout=auto][data-daily=true] .condition{font-size:16px}.weather[data-layout=auto][data-daily=true] .range{font-size:14px}
+/* Below 320px Expanded fits the hours to the space. Taller cards scroll through both forecasts. */
+@container card (height >= 320px){
+ .weather[data-layout=expanded]{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent;--forecast-height:164px}
+ .weather[data-layout=expanded][data-daily=true] .weather-content{min-height:700px}
+ .weather[data-layout=expanded][data-daily=true] .weather-content{--daily-height:260px;--daily-gap:12px}
+ .weather[data-layout=expanded][data-daily=true] .daily{display:block}
+ .weather[data-layout=expanded][data-daily=true] .forecast{bottom:calc(var(--pad-b) + var(--daily-height) + var(--daily-gap));top:auto;left:var(--pad-l);height:var(--forecast-height);--p-bl:var(--p-base);--p-br:var(--p-base)}
+ .weather[data-layout=expanded][data-daily=true] .hero{inset:0 0 calc(var(--forecast-height) + var(--pad-b) + var(--daily-height) + var(--daily-gap) + 6px);padding:16px var(--pad) 8px}
+ .weather[data-layout=expanded] .current{display:flex}.weather[data-layout=expanded] .temperature{font-size:clamp(54px,20cqw,100px)}.weather[data-layout=expanded] .location{font-size:clamp(19px,5cqw,28px)}.weather[data-layout=expanded] .condition{font-size:17px}.weather[data-layout=expanded] .range{display:block;font-size:15px;margin-top:4px}
+ .weather[data-layout=expanded] .heading strong{font-size:18px}.weather[data-layout=expanded] .measure{font-size:12px}.weather[data-layout=expanded] .hour{flex-basis:60px}.weather[data-layout=expanded] .hour-label{font-size:13px}.weather[data-layout=expanded] .hour-value{font-size:15px}.weather[data-layout=expanded] .day{font-size:16px}
 }
-@container card (max-width:300px){.day{grid-template-columns:1fr 22px 28px minmax(24px,1.4fr) 28px;gap:5px;font-size:12px}.day-icon svg{width:16px;height:16px}.daily-content{--day-inset:12px}.weather[data-layout=expanded] .forecast-header{flex-wrap:nowrap}.weather[data-layout=expanded] .heading strong{font-size:13px}.weather[data-layout=expanded] .measure{font-size:10px}}
+@container card (max-width:300px){.day{grid-template-columns:1fr 22px 28px minmax(24px,1.4fr) 28px;gap:5px;font-size:12px}.day-icon svg{width:16px;height:16px}.daily-content{--day-inset:12px}}
+@container card (max-width:300px) and (height >= 320px){.weather[data-layout=expanded] .forecast-header{flex-wrap:nowrap}.weather[data-layout=expanded] .heading strong{font-size:13px}.weather[data-layout=expanded] .measure{font-size:10px}}
 .weather[data-forecast=false][data-daily=true] .hero{bottom:calc(var(--pad-b) + var(--daily-height) + var(--daily-gap))}
-.weather[data-layout=expanded]{--forecast-height:164px}.weather[data-layout=expanded] .heading strong{font-size:18px}.weather[data-layout=expanded] .measure{font-size:12px}.weather[data-layout=expanded] .hour{flex-basis:60px}.weather[data-layout=expanded] .hour-label{font-size:13px}.weather[data-layout=expanded] .hour-value{font-size:15px}.weather[data-layout=expanded] .day{font-size:16px}
-@container card (min-width:560px) and (min-height:340px){
- .weather[data-layout=auto][data-daily=true]{--forecast-height:clamp(150px,34cqh,180px)}
- .weather[data-layout=auto][data-daily=true] .hero{inset:0 45% calc(var(--forecast-height) + var(--pad-b) + 6px) 0;padding:12px}
- .weather[data-layout=auto][data-daily=true] .current{display:flex}
- .weather[data-layout=auto][data-daily=true] .temperature{font-size:clamp(54px,min(30cqh,26cqw),90px)}
- .weather[data-layout=auto][data-daily=true] .location{font-size:24px}
- .weather[data-layout=auto][data-daily=true] .condition{font-size:17px}
- .weather[data-layout=auto][data-daily=true] .forecast{left:var(--pad-l);right:45%;bottom:var(--pad-b);top:auto;height:var(--forecast-height);--p-bl:var(--cr-bl);--p-br:var(--p-base)}
- .weather[data-layout=auto][data-daily=true] .daily{display:block;left:calc(55% + 12px);right:var(--pad-r);top:var(--pad-t);bottom:var(--pad-b);height:auto;--p-tr:var(--cr-tr);--p-bl:var(--p-base);--p-br:var(--p-base)}
- .weather[data-layout=auto][data-daily=true] .daily-content{display:flex;flex-direction:column}
- .weather[data-layout=auto][data-daily=true] .day{flex:1 0 40px;height:auto}
- .weather[data-layout=auto][data-daily=true] .day{grid-template-columns:44px 24px 30px minmax(24px,1fr) 30px;gap:8px;font-size:15px}
- .weather[data-layout=auto][data-daily=true] .daily-content{--day-inset:12px}
- .weather[data-layout=auto][data-daily=true] .day-icon svg{width:22px;height:22px}
- .weather[data-layout=auto][data-daily=true] .heading strong{font-size:17px}
- .weather[data-layout=auto][data-daily=true] .measure{font-size:11px}
- .weather[data-layout=auto][data-daily=true] .forecast-header{padding:0 14px;flex-wrap:nowrap}
- .weather[data-layout=auto][data-daily=true] .modes button{width:40px;height:30px;padding:5px}
- .weather[data-layout=auto][data-daily=true] .hour{flex-basis:52px}
- .weather[data-layout=auto][data-daily=true] .hour-label{font-size:14px}
- .weather[data-layout=auto][data-daily=true] .hour-value{font-size:16px}
- .weather[data-layout=auto][data-daily=true][data-forecast=false] .hero{bottom:0}
-}
 
 /* Precipitation mode: intensity bars (light / moderate / heavy guides) over a dashed baseline. */
 /* The precipitation view's bars: dark by night and lit by day, the day's tint, the level lines and the
@@ -1401,7 +1371,7 @@ canvas.radar-layer.frame{width:100%;height:100%;filter:blur(1px)}.map-still{posi
 @container card (min-aspect-ratio: 1.8/1) and (180px <= height < 230px) and (min-width:440px){.weather[data-layout][data-daily] .hour{gap:4px}.weather[data-layout][data-daily] .forecast-content{padding:8px 0 6px}}
 /* Compact is a city tile at every size: place and context at the upper left, temperature at
    the upper right, then conditions and the day's range along the foot. These rules follow
-   the automatic layout's small-card rules so resizing never brings its forecast back. */
+   Expanded’s small-card rules so resizing never brings its forecast back. */
 .weather[data-layout=compact][data-daily]{box-shadow:inset 0 0 0 1px #ffffff1a}
 .weather[data-layout=compact][data-daily] :is(.forecast,.daily,.home){display:none}
 .weather[data-layout=compact][data-daily] .weather-content{min-height:0}

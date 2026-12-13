@@ -24,7 +24,7 @@ for (const [layout, font] of [
 
 // A preview or masonry card has a width but no parent height to inherit. Check the
 // surface and its contents: a nonzero host alone can still hide an empty surface.
-for (const layout of ['compact', 'strip', 'homeview', 'auto', 'expanded', 'page'] as const)
+for (const layout of ['compact', 'strip', 'homeview', 'expanded', 'page'] as const)
   test.describe(`${layout} without a dashboard height`, () => {
     test.use({ config: { local_only: true } });
 
@@ -167,7 +167,7 @@ test('compact keeps its four corners and context when resized or reconfigured', 
   await card.evaluate(() => {
     const host = document.querySelector('iweather-card');
     if (!host) throw new Error('No card.');
-    host.setConfig({ ...host.config, weather_layout: 'auto', show_name: true, show_high_low: true });
+    host.setConfig({ ...host.config, weather_layout: 'expanded', show_name: true, show_high_low: true });
   });
   await expect(card.locator('.forecast')).toBeVisible();
   await expect(card.locator('.compact-meta')).toBeHidden();
