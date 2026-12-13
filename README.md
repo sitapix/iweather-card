@@ -173,6 +173,8 @@ The card and its editor follow your Home Assistant language. They support Englis
 
 Include your weather integration, layout and the reading or forecast you expected when you [report a bug](../../issues). For questions and ideas, visit [Discussions](../../discussions).
 
+[![Buy me a coffee](https://img.shields.io/badge/Support-Buy%20me%20a%20coffee-fdd734?logo=buy-me-a-coffee)](https://www.buymeacoffee.com/sitapix)
+
 ## Development
 
 ```sh
