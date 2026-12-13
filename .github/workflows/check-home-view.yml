@@ -1,0 +1,35 @@
+name: Check card layouts and refresh Home view screenshots
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  home-view:
+    if: github.head_ref == 'retire-automatic-layout' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare WebP and Chrome
+        run: |
+          command -v cwebp || brew install webp
+          test -d "/Applications/Google Chrome.app" || pnpm exec playwright install chrome
+      - name: Capture Home view with the repository preview
+        run: node scripts/readme-images.ts home
+      - uses: actions/upload-artifact@v4
+        with:
+          name: home-view
+          path: docs/images/home-*.webp
+          retention-days: 1
+          if-no-files-found: error
+      - run: pnpm exec playwright install chromium-headless-shell
+      - run: pnpm exec vitest run --project browser test/sizes.browser.test.ts
