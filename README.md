@@ -5,6 +5,7 @@
 See the weather now, hour by hour and up to ten days ahead on your Home Assistant dashboard. The sky behind the readings changes with local conditions and the time of day.
 
 [![Latest release](https://img.shields.io/github/v/release/sitapix/iweather-card?style=flat-square)](../../releases/latest)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=black)](https://www.buymeacoffee.com/sitapix)
 [![HACS custom repository](https://img.shields.io/badge/HACS-Custom-41BDF5?style=flat-square&logo=homeassistantcommunitystore&logoColor=white)](#hacs)
 [![Home Assistant 2023.9.3 or later](https://img.shields.io/badge/Home%20Assistant-2023.9.3%2B-18BCF2?style=flat-square&logo=homeassistant&logoColor=white)](https://www.home-assistant.io)
 [![No API key required](https://img.shields.io/badge/API%20key-not%20needed-2EA44F?style=flat-square)](#what-leaves-your-browser)
@@ -172,8 +173,6 @@ The card and its editor follow your Home Assistant language. They support Englis
 ## Support
 
 Include your weather integration, layout and the reading or forecast you expected when you [report a bug](../../issues). For questions and ideas, visit [Discussions](../../discussions).
-
-[![Buy me a coffee](https://img.shields.io/badge/Support-Buy%20me%20a%20coffee-fdd734?logo=buy-me-a-coffee)](https://www.buymeacoffee.com/sitapix)
 
 ## Development
 
