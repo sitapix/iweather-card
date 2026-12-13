@@ -103,7 +103,7 @@
 </aside>
 <script type="module">
 import '/src/iweather-card.ts';
-import { sceneHour, sunTimes, zoneAt } from '../demo/scene-clock.ts';
+import { sceneHour, sunTimes, zoneAt } from '../scene-clock.ts';
 const card = document.querySelector('iweather-card'), screen = document.querySelector('.screen'), stage = document.querySelector('.stage');
 const now = Date.now(), HOUR = 3600000, DAY = 24 * HOUR, hour = Math.floor(now / HOUR) * HOUR, iso = t => new Date(t).toISOString();
 const SIZES = { window: ['This window'], desktop: ['Desktop · 1440 × 900', 1440, 900], laptop: ['Laptop · 1280 × 800', 1280, 800], tablet: ['Tablet · 820 × 1180', 820, 1180], 'tablet-wide': ['Tablet sideways · 1180 × 820', 1180, 820], phone: ['Phone · 390 × 844', 390, 844] };

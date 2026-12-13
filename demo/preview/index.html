@@ -31,7 +31,7 @@
 <main></main>
 <script type="module">
 import '/src/iweather-card.ts';
-import { sceneHour, sunTimes, zoneAt } from '../demo/scene-clock.ts';
+import { sceneHour, sunTimes, zoneAt } from '../scene-clock.ts';
 const now = Date.now(), hour = Math.floor(now / 3600000) * 3600000, day = 86400000;
 const iso = t => new Date(t).toISOString();
 const WET = /rain|pour|hail|snow|lightning-rainy/;
