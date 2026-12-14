@@ -486,6 +486,8 @@ test('an embedded forecast can pass a wheel scroll to the page at either end', a
   await forecast.evaluate(el => {
     el.scrollTop = 0;
   });
+  // The page moved under the pointer. Target the forecast again at its new position.
+  await forecast.hover();
   await page.mouse.wheel(0, -80);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(before);
 });

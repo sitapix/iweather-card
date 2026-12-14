@@ -94,11 +94,15 @@ test.describe('with radar motion on', () => {
       hours = map.locator('canvas.map-hour'),
       when = map.locator('.map-when'),
       ahead = () => when.textContent(),
-      played = () => frames.count();
+      playing = () =>
+        frames.evaluateAll(nodes =>
+          nodes.some(node => node.getAnimations().some(a => a.effect?.getTiming().iterations === Infinity)),
+        );
     // A map far down a phone's page waits to be neared before it draws.
     await map.scrollIntoViewIfNeeded();
-    // Rain falls now, so the latest frame plays on fifty minutes, ten at a time, never the past.
-    await expect.poll(played).toBeGreaterThanOrEqual(6);
+    // One observation moves continuously through the next fifty minutes.
+    await expect.poll(playing).toBe(true);
+    await expect(frames).toHaveCount(1);
     await expect(hours).toHaveCount(0);
     await expect.poll(ahead).toMatch(/^In \d+ minutes$/u);
     await expect(card.locator('dialog[open]')).toHaveCount(0);
@@ -110,6 +114,7 @@ test.describe('with radar motion on', () => {
     });
     await expect(frames).toHaveCount(1);
     await expect(when).toHaveText('');
+    await expect.poll(playing).toBe(false);
     await page.waitForTimeout(SETTLED);
     await expect(frames).toHaveCount(1);
 
@@ -117,12 +122,13 @@ test.describe('with radar motion on', () => {
       const host = document.querySelector('iweather-card');
       host?.setConfig({ ...host.config, map_precipitation_animation: true });
     });
-    await expect.poll(played).toBeGreaterThanOrEqual(6);
+    await expect.poll(playing).toBe(true);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(frames).toHaveCount(1);
     await expect(when).toHaveText('');
+    await expect.poll(playing).toBe(false);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await expect.poll(played).toBeGreaterThanOrEqual(6);
+    await expect.poll(playing).toBe(true);
     await expect.poll(ahead).toMatch(/^In \d+ minutes$/u);
   });
 });

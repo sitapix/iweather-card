@@ -116,7 +116,8 @@ test('UV levels and sun protection advice follow the hourly forecast', () => {
     uv_index,
   }));
   const c = ctx({});
-  assert.match(uvAdvice(4.2, hourly, now, c.timeZone, c), /until 1<small>PM<\/small>/);
+  // 2.6 at 1 PM still reads 3 (Moderate) on the chart. The first low hour is 2 PM.
+  assert.match(uvAdvice(4.2, hourly, now, c.timeZone, c), /until 2<small>PM<\/small>/);
   assert.equal(
     uvAdvice(
       1,

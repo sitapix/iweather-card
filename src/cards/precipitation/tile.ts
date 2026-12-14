@@ -1,4 +1,3 @@
-import { DAY, HOUR } from '../../lib/time.ts';
 import type { TileContext } from '../shared/context.ts';
 import { finite } from '../../lib/values.ts';
 import { esc } from '../../lib/html.ts';
@@ -11,7 +10,7 @@ import {
 } from '../../weather/precipitation.ts';
 import { daysUntil } from '../../weather/forecast-items.ts';
 import { POSSIBLE } from '../next-hour/rules.ts';
-import { dayAmount, nextWetWords, wetDayName } from './totals.ts';
+import { dayAmount, nextWetWords, upcomingHours, wetDayName } from './totals.ts';
 import { header } from '../shared/tile.ts';
 import { glyphs } from '../shared/glyphs.ts';
 import { say, sayCount } from '../../weather/words.ts';
@@ -21,10 +20,10 @@ import { say, sayCount } from '../../weather/words.ts';
 export function precipitationTile(ctx: TileContext): string | null {
   const days = ctx.daily.filter(day => finite(day.precipitation) || finite(day.precipitation_probability)),
     [first] = days;
-  if (!first) return null;
+  if (!first && !ctx.recent) return null;
   const unit = ctx.attrs.precipitation_unit,
     amount = (value: number) => esc(precipitationAmount(value, unit, ctx.numbers));
-  const today = first.today ? first : null,
+  const today = first?.today ? first : null,
     next = days.find(
       day => !day.today && ((day.precipitation ?? 0) > 0 || (day.precipitation_probability ?? 0) >= POSSIBLE),
     );
@@ -43,7 +42,7 @@ export function precipitationTile(ctx: TileContext): string | null {
   // The next 24 hours' total from the hourly forecast, named snow when most of its wet
   // hours are snowy, unless it's a trace, which says less than the day it leads to; else the next
   // wet day: tomorrow, a weekday, or a date past the week, snow by name; else none.
-  const coming = ctx.hourly.filter(entry => entry.time + HOUR > ctx.now && entry.time < ctx.now + DAY),
+  const coming = upcomingHours(ctx.hourly, ctx.now),
     total = coming.reduce((sum, entry) => sum + (finite(entry.precipitation) ? entry.precipitation : 0), 0),
     wet = coming.filter(entry => (entry.precipitation ?? 0) > 0),
     snowing = wet.filter(entry => conditionPrecipitation(entry.condition) === 'snow').length > wet.length / 2;
@@ -51,17 +50,27 @@ export function precipitationTile(ctx: TileContext): string | null {
     nextAmount = next && finite(next.precipitation) && next.precipitation > 0 ? amount(next.precipitation) : null,
     nextChance = next ? `${ctx.fmt(roundChance(next.precipitation_probability ?? 0))}%` : '',
     tomorrow = next && daysUntil(next.time, ctx.now, ctx.timeZone) === 1;
+  // Only claim a dry stretch for consecutive forecast days. Missing days say nothing.
+  let dry = 0;
+  if (!next)
+    for (const day of days) {
+      if (day.today) continue;
+      if (daysUntil(day.time, ctx.now, ctx.timeZone) !== dry + 1) break;
+      dry++;
+    }
   const footer =
     total > 0 && !traceAmount(total, unit)
       ? snowing
         ? say('{amount} snow in next 24h.', { amount: amount(total) })
         : say('{amount} expected in next 24h.', { amount: amount(total) })
       : !next
-        ? days.length > 2
-          ? sayCount('None expected in next {count} day.', 'None expected in next {count} days.', days.length - 1)
-          : days.length === 2
+        ? dry > 1
+          ? sayCount('None expected in next {count} day.', 'None expected in next {count} days.', dry)
+          : dry === 1
             ? say('None expected tomorrow.')
-            : say('None expected today.')
+            : todayAmount === 0 && total === 0 && (today?.precipitation_probability ?? 0) === 0
+              ? say('None expected today.')
+              : ''
         : nextAmount
           ? nextWetWords(ctx, next, nextAmount)
           : tomorrow

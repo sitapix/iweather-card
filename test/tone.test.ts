@@ -1,6 +1,18 @@
 import { expect, test } from 'vitest';
 import { scenePreset } from '../src/sky/sky.ts';
-import { HORIZON, KNEE, TONE_DAY, bounced, exposure, horizon, paled, toneStrength, toned } from '../src/sky/tone.ts';
+import {
+  HORIZON,
+  KNEE,
+  NIGHT_CLOUD,
+  TONE_DAY,
+  bounced,
+  exposure,
+  horizon,
+  nightShade,
+  paled,
+  toneStrength,
+  toned,
+} from '../src/sky/tone.ts';
 
 test('light under the knee is what it was, and past it rolls off toward full without passing it', () => {
   for (const light of [0, 0.05, 0.4, 1, 1.6]) expect(toned(light, 0)).toBe(light);
@@ -101,4 +113,27 @@ test('the horizon’s paling is whole with the sun on it, gone once the sun has 
   expect(horizon(40, 1)).toBe(0);
   expect(horizon(0, 0)).toBe(0);
   expect(horizon(0, 0.5)).toBeCloseTo(0.5);
+});
+
+test('by night a cloud’s shade gains the sky’s own colour until it is as light as the sky, and no other is touched', () => {
+  const sky = [40, 50, 60] as const,
+    seen = ([red, green, blue, intensity]: readonly number[]) =>
+      (((red ?? 0) * 0.299 + (green ?? 0) * 0.587 + (blue ?? 0) * 0.114) / 255) * (intensity ?? 0),
+    behind = seen([...sky, 1]),
+    dim = [20, 40, 120, 0.05] as const;
+  expect(seen(nightShade(dim, sky, -30))).toBeCloseTo(behind * NIGHT_CLOUD.over);
+  // With no light of its own it is the sky's colour whole.
+  const [red, green, blue, intensity] = nightShade([0, 0, 0, 0], sky, -30);
+  expect([red, green, blue]).toEqual([...sky]);
+  expect(intensity).toBeCloseTo(NIGHT_CLOUD.over);
+  // A shade already lighter than the sky stays, and so does any by day.
+  expect(nightShade([200, 200, 200, 0.5], sky, -30)).toEqual([200, 200, 200, 0.5]);
+  expect(nightShade(dim, sky, 30)).toEqual([...dim]);
+  expect(nightShade(dim, sky, NIGHT_CLOUD.dusk[0])).toEqual([...dim]);
+  // Through dusk it may be the darker, by less and less.
+  const dusk = seen(nightShade([0, 0, 0, 0], sky, 0));
+  expect(dusk).toBeGreaterThan(behind * NIGHT_CLOUD.under);
+  expect(dusk).toBeLessThan(behind * NIGHT_CLOUD.over);
+  // A thin deck, drawn fainter, is given as much less.
+  expect(seen(nightShade([0, 0, 0, 0], sky, -30, 0.25))).toBeCloseTo(behind * NIGHT_CLOUD.over * 0.25);
 });

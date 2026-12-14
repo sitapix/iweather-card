@@ -73,6 +73,17 @@ test('uniform ambient light follows the authored silhouette, including partial o
   expect(Math.max(colorError, alphaError)).toBeLessThanOrEqual(1);
 });
 
+test('an overcast night’s lid is lit no darker than the sky behind it', () => {
+  const scene = sky(OVERCAST);
+  const tints = scene.blanket?.tints,
+    behind = scene.background?.colors[1];
+  if (!tints || !behind) throw new Error('The overcast has no lid.');
+  const seen = ([red, green, blue, intensity]: readonly number[]) =>
+      (((red ?? 0) * 0.299 + (green ?? 0) * 0.587 + (blue ?? 0) * 0.114) / 255) * (intensity ?? 0),
+    under = [1, 3, 5].map(at => Number.parseInt(behind.slice(at, at + 2), 16));
+  expect(seen(tints.ambient)).toBeGreaterThanOrEqual(seen([...under, 1]) - 0.001);
+});
+
 test('a sky keeps cloud artwork and positions when only lighting or measured wind changes', () => {
   const scene = sky(OVERCAST),
     before = scene.decks,

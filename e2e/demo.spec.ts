@@ -378,7 +378,8 @@ for (const [tag, code] of [
 }
 
 test('the docs lead from the demo to a setting and a copyable dashboard example', async ({ demo }) => {
-  await demo.goto(`${SITE}/#layout=compact`);
+  // Leave for the docs without interrupting a cloud image request in WebKit.
+  await demo.goto(`${SITE}/#layout=compact&weather=clear`);
   await demo.getByRole('link', { name: 'Docs', exact: true }).click();
   await expect(demo.getByRole('heading', { name: 'iWeather Card docs' })).toBeVisible();
   await demo.getByRole('link', { name: 'Configuration', exact: true }).click();
@@ -407,7 +408,8 @@ test('the docs lead from the demo to a setting and a copyable dashboard example'
   });
   await snippet.getByRole('button', { name: 'Copy YAML' }).click();
   await expect(snippet.getByRole('status')).toContainText('YAML selected');
-  expect(await demo.evaluate(() => document.getSelection()?.toString())).toBe(
+  // Chromium omits a final newline from the rendered selection. Check the full selected range.
+  expect(await demo.evaluate(() => document.getSelection()?.getRangeAt(0).toString())).toBe(
     await snippet.locator('code').textContent(),
   );
 });

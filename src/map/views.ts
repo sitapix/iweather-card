@@ -1,5 +1,13 @@
 import { drawRadarCoverage } from './coverage.ts';
-import { FORECAST_LABEL_STEP, RADAR_LABEL_STEP, RadarPreview } from './radar-preview.ts';
+import {
+  AHEAD,
+  driftPreview,
+  FORECAST_LABEL_STEP,
+  RADAR_LABEL_STEP,
+  RADAR_STEP,
+  RadarPreview,
+} from './radar-preview.ts';
+import { type HourFrame, modelPreview, type TilePreview } from './radar-model.ts';
 import { type Drift, measureDrift, STILL } from './radar-drift.ts';
 import { clamp } from '../lib/values.ts';
 import { AIR_CONTOUR_CREDIT, airPoints, contourField, loadAirContours } from './air-contours.ts';
@@ -21,6 +29,7 @@ import {
   rainSlot,
   rainTimeline,
   steadyWind,
+  TILE_SIZE,
   WIND_HOURS,
   windBounds,
   windHour,
@@ -81,7 +90,7 @@ import { bindPinch } from './pinch.ts';
 import { tileTurn } from './pace.ts';
 import { finite } from '../lib/values.ts';
 import { sceneCondition, conditionLabel } from '../weather/conditions.ts';
-import { windDirection } from '../lib/compass.ts';
+import { bearingDegrees, windDirection } from '../lib/compass.ts';
 import { mapView, type MapInputs } from './view.ts';
 import { radarReaches } from './radar-reach.ts';
 import { windMetersPerSecond } from '../sky/sky.ts';
@@ -100,6 +109,7 @@ import { loadRain, RAIN_MODELS, rainPlans } from './rain-grids.ts';
 import {
   HRRR_BOUNDS,
   HRRR_CREDIT,
+  RADAR_AGE,
   nextRadarFrames,
   radarForecast,
   radarTemplate,
@@ -115,7 +125,6 @@ const HOME_WIND_REACH = 110;
 // Playing waits where it is until its frames have come (see framesReady), but no longer than 8 s,
 // so a tile that won't come doesn't hold it for good.
 const WIND_PLAYBACK = 2,
-  RADAR_STEP = 10 * MINUTE,
   PLAY_PATIENCE = 8 * SECOND;
 // Wind for the large map is asked for once it has rested 400 ms, not for each step of a quick
 // zoom; one that failed, again after a minute. The last eight grids are kept.
@@ -161,25 +170,12 @@ function fieldAt(fields: readonly ScalarField[], at: number): ScalarField | unde
 }
 
 // The small map plays one of two loops, by the rain's outlook (see rainOutlook). While it is falling
-// or due within the hour, the radar's latest frame and those after it (see AHEAD), each a step
-// further on at the rain's drift.
+// or due within the hour, use the short forecast where available, otherwise the measured drift.
 // Otherwise the forecast's precipitation, TILE_HOURS of it an hour a picture from the hour now.
 const TILE_HOURS = 12,
   // A forecast hour shows at this opacity at most, as the large map's field does (see the styles).
   HOUR_PEAK = 0.9;
-interface HourFrame {
-  time: number;
-  field: ScalarField;
-}
-// The radar's latest frame carried `ahead` steps on by the rain's drift (see radar-drift.ts).
-interface AheadFrame {
-  time: number;
-  ahead: number;
-}
-type TileFrame = RadarFrame | HourFrame | AheadFrame;
-// A frame every ten minutes from the latest, as many as reach fifty minutes past now: the latest
-// comes some minutes late, so it can take one more.
-const AHEAD = { step: 10 * MINUTE, reach: 50 * MINUTE } as const;
+type TileFrame = RadarFrame | HourFrame;
 function hoursFromNow(hours: WindHours, now: number): HourFrame[] {
   const fields = hours.precipitation ?? [],
     slot = hours.slot ?? HOUR,
@@ -226,30 +222,46 @@ const letGo = ({ ground, names }: GroundStill) => {
   URL.revokeObjectURL(names);
 };
 // A small map's radar frame: its tiles in the forecast's colours, drawn twice over into one canvas
-// for a sharp picture. A tile that doesn't come is left out.
-const RADAR_SHARP = 2,
-  RADAR_TILE = 256;
+// for a sharp picture. A partial image can be shown still, but mustn't move a hole across the map.
+const RADAR_SHARP = 2;
 async function paintRadar(
   canvas: HTMLCanvasElement,
   tiles: readonly MapTile[],
   url: (tile: MapTile) => string,
   night: boolean,
   signal?: AbortSignal,
+  kept?: Map<string, ImageData>,
 ) {
   const context = canvas.getContext('2d');
+  if (!context) return false;
   const painted = await Promise.allSettled(
     tiles.map(async tile => {
-      const picture = await createImageBitmap(await stillRadarImage(url(tile), night, signal)),
-        size = RADAR_TILE * RADAR_SHARP;
+      const address = url(tile),
+        image = kept?.get(address) ?? (await stillRadarImage(address, night, signal)),
+        size = TILE_SIZE * RADAR_SHARP,
+        x = tile.left * RADAR_SHARP,
+        y = tile.top * RADAR_SHARP;
+      signal?.throwIfAborted();
+      kept?.set(address, image);
+      if (image.width === size && image.height === size) {
+        context.putImageData(image, x, y);
+        return;
+      }
+      const picture = await createImageBitmap(image);
       try {
         signal?.throwIfAborted();
-        context?.drawImage(picture, tile.left * RADAR_SHARP, tile.top * RADAR_SHARP, size, size);
+        context.drawImage(picture, x, y, size, size);
       } finally {
         picture.close();
       }
     }),
   );
-  return painted.some(tile => tile.status === 'fulfilled');
+  // The tile grid stops at the poles. Allow for rounding a tile's origin to a whole pixel.
+  return (
+    painted.every(tile => tile.status === 'fulfilled') &&
+    tiles.some(tile => tile.top <= 0) &&
+    tiles.some(tile => (tile.top + TILE_SIZE) * RADAR_SHARP >= canvas.height - 1)
+  );
 }
 // What paints a small map's one frame into a canvas, which then says which tiles it holds. The
 // picture reaches a few of its pixels past the map's edges, where the map cuts it off: its blur
@@ -259,23 +271,62 @@ const RADAR_RING = 4;
 function radarPainter(centre: MapCentre, width: number, height: number, look: GroundLook) {
   const sky = radarSky(centre, width, height, RADAR_RING),
     tilesOf = (frame: RadarFrame) => `${look}|${sky.tiles.map(radarTile(frame)).join()}`;
-  const size = (canvas: HTMLCanvasElement) => {
-    canvas.width = Math.round((width / sky.grow + 2 * RADAR_RING) * RADAR_SHARP);
-    canvas.height = Math.round((height / sky.grow + 2 * RADAR_RING) * RADAR_SHARP);
+  const size = (canvas: HTMLCanvasElement, travel = STILL) => {
+    const across = 2 * RADAR_RING + Math.abs(travel.x),
+      down = 2 * RADAR_RING + Math.abs(travel.y);
+    canvas.width = Math.round((width / sky.grow + across) * RADAR_SHARP);
+    canvas.height = Math.round((height / sky.grow + down) * RADAR_SHARP);
     Object.assign(canvas.style, {
-      left: `${-RADAR_RING}px`,
-      top: `${-RADAR_RING}px`,
-      width: `calc(100% + ${2 * RADAR_RING}px)`,
-      height: `calc(100% + ${2 * RADAR_RING}px)`,
+      left: `${-RADAR_RING - Math.max(0, travel.x)}px`,
+      top: `${-RADAR_RING - Math.max(0, travel.y)}px`,
+      width: `calc(100% + ${across}px)`,
+      height: `calc(100% + ${down}px)`,
     });
+  };
+  const paint = async (
+    canvas: HTMLCanvasElement,
+    frame: RadarFrame,
+    signal?: AbortSignal,
+    kept?: Map<string, ImageData>,
+  ) => {
+    size(canvas);
+    // A preview may be stopped mid-load. Only reuse its canvas as a still once fully painted.
+    if (!signal) canvas.dataset['tiles'] = tilesOf(frame);
+    const whole = await paintRadar(canvas, sky.tiles, radarTile(frame), look === 'night', signal, kept);
+    if (signal && whole) canvas.dataset['tiles'] = tilesOf(frame);
+    return whole;
   };
   return {
     tilesOf,
-    size,
-    paint: (canvas: HTMLCanvasElement, frame: RadarFrame, signal?: AbortSignal) => {
-      size(canvas);
-      canvas.dataset['tiles'] = tilesOf(frame);
-      return paintRadar(canvas, sky.tiles, radarTile(frame), look === 'night', signal);
+    paint,
+    // Measure over the visible area. Only then extend the latest picture on the sides that
+    // enter the map, reusing the full tiles (including their previously clipped pixels).
+    moving: async (
+      canvas: HTMLCanvasElement,
+      frame: RadarFrame,
+      previous: RadarFrame | undefined,
+      steps: number,
+      signal: AbortSignal,
+    ): Promise<Drift | undefined> => {
+      if (!previous) {
+        await paint(canvas, frame, signal);
+        return undefined;
+      }
+      const kept = new Map<string, ImageData>(),
+        before = document.createElement('canvas'),
+        [now, then] = await Promise.all([paint(canvas, frame, signal, kept), paint(before, previous, signal)]);
+      if (!now || !then) return undefined;
+      const moved = measureDrift(before, canvas),
+        travel = { x: (moved.x * steps) / RADAR_SHARP, y: (moved.y * steps) / RADAR_SHARP };
+      if (!travel.x && !travel.y) return STILL;
+      const extended = document.createElement('canvas'),
+        { tiles } = radarSky(centre, width, height, RADAR_RING, travel);
+      size(extended, travel);
+      const whole = await paintRadar(extended, tiles, radarTile(frame), look === 'night', signal, kept);
+      if (!whole || signal.aborted) return undefined;
+      size(canvas, travel);
+      canvas.getContext('2d')?.drawImage(extended, 0, 0);
+      return travel;
     },
   };
 }
@@ -422,7 +473,8 @@ export class MapViews {
   private readonly boundTimelines = new WeakSet<HTMLInputElement>();
   windMaps: { canvas: HTMLCanvasElement; map: WindMap }[] = [];
   radarFrame = -1;
-  private readonly radarPreviews = new Map<HTMLElement, RadarPreview<TileFrame>>();
+  private readonly radarPreviews = new Map<HTMLElement, TilePreview>();
+  private fullMap = false;
   private readonly nearby = new Map<HTMLElement, boolean>();
   private mapVisibility: IntersectionObserver | undefined;
   // The small map's pictures of its ground, by look and view (see drawStill); null where none could
@@ -468,8 +520,10 @@ export class MapViews {
         asked.abort();
         this.coverageAsked.delete(view);
       }
-    this.forecastAsked?.abort();
-    this.forecastAsked = undefined;
+    if (![...this.radarPreviews.keys()].some(view => this.forecastCovers(view))) {
+      this.forecastAsked?.abort();
+      this.forecastAsked = undefined;
+    }
     this.stopGl();
   }
   // A map belongs to the sheet as soon as it is created, including while its style loads.
@@ -565,21 +619,28 @@ export class MapViews {
     this.radar = radar;
     if (this.inSight()) this.draw();
   }
-  // The short forecast is confined to IEM's raster and HRRR's model domain. A view outside
-  // either stays on observed radar; the 12-hour view retains its worldwide forecast sources. The
-  // large map takes it on its hour's timeline, live; a small map in its own loop, where it plays.
+  // The live map's hour and the tile's near-term loop share one run. The tile has its own
+  // fixed camera, independent of whether the sheet is open or where it has been panned.
   forecastCovers(view: HTMLElement): boolean {
     const config = this.card.config;
-    if (
-      !config ||
-      config.map_tile_url ||
-      config.map !== 'rainviewer' ||
-      this.inputsOf(view)?.kind !== 'precipitation' ||
-      !view.classList.contains('large') ||
-      !this.gl ||
-      this.rainSpan !== '1h'
-    )
-      return false;
+    if (config?.map !== 'rainviewer' || this.inputsOf(view)?.kind !== 'precipitation') return false;
+    if (view.classList.contains('large')) {
+      if (config.map_tile_url || !this.gl || this.rainSpan !== '1h') return false;
+    } else {
+      const outlook = this.card.update?.ctx.rainOutlook,
+        last = this.radar?.frames.at(-1);
+      if (
+        !last ||
+        Date.now() - last.time > RADAR_AGE ||
+        !this.previews(config) ||
+        (outlook !== 'now' && outlook !== 'nextHour') ||
+        typeof WebGL2RenderingContext === 'undefined' ||
+        !this.nearView(view) ||
+        !view.clientWidth ||
+        !view.clientHeight
+      )
+        return false;
+    }
     const bounds = rainBounds(this.centreOf(view), view.clientWidth, view.clientHeight);
     return covers(HRRR_BOUNDS, bounds) && RAIN_MODELS.some(model => model.id === 'hrrr' && model.covers(bounds));
   }
@@ -1003,19 +1064,19 @@ export class MapViews {
   // timeline the forecast has, or else the reading now.
   homeWind(speed: number, bearing: number, unit: string): WindHours | null {
     const now = Date.now(),
-      hours = (this.card.update?.ctx.hourly ?? []).filter(
-        entry =>
-          entry.time > now - (WIND_HOURS.before + 1) * HOUR &&
+      hours = (this.card.update?.ctx.hourly ?? []).flatMap(entry => {
+        const direction = bearingDegrees(entry.wind_bearing);
+        return entry.time > now - (WIND_HOURS.before + 1) * HOUR &&
           entry.time <= now + WIND_HOURS.after * HOUR &&
           finite(entry.wind_speed) &&
-          finite(entry.wind_bearing),
-      );
+          finite(direction)
+          ? [{ time: entry.time, speed: entry.wind_speed, direction }]
+          : [];
+      });
     if (hours.length > 1)
       return {
         times: hours.map(entry => entry.time),
-        fields: hours.map(entry =>
-          steadyWind(windMetersPerSecond(entry.wind_speed ?? 0, unit), Number(entry.wind_bearing)),
-        ),
+        fields: hours.map(entry => steadyWind(windMetersPerSecond(entry.speed, unit), entry.direction)),
       };
     return finite(speed) && finite(bearing)
       ? { times: [now], fields: [steadyWind(windMetersPerSecond(speed, unit), bearing)] }
@@ -1430,17 +1491,20 @@ export class MapViews {
     // MapLibre has loaded (see startGl); the card's own tiles until then, or without it.
     const live = large && config.map === 'rainviewer' && !config.map_tile_url;
     if (live && !this.gl) void this.startGl();
-    // Small, the radar plays by itself where set to (see RadarPreview): its next hour while rain is
-    // falling or due within the hour where the short forecast covers the place, and otherwise the
-    // forecast's hours.
+    // Small, prefer the same short forecast as the live map while precipitation is near.
     const gl = live ? this.gl : undefined,
       preview = !large && radar && this.previews(config),
-      ahead = radar && gl ? this.shortFrames(view) : [],
+      ahead = radar && (gl || preview) ? this.shortFrames(view) : [],
       outlook = this.card.update?.ctx.rainOutlook,
       // Undecided, it rests on the radar now until the minute forecast comes.
       radarLoop = preview && (outlook === 'now' || outlook === 'nextHour'),
       hoursLoop = preview && outlook !== undefined && !radarLoop,
-      frames = radar ? [...allFrames, ...ahead] : [];
+      frames = radar ? [...allFrames, ...ahead] : [],
+      newest = frames[this.radarFrame],
+      previous = frames[this.radarFrame - 1],
+      age = radarLoop && newest ? Date.now() - newest.time : -1,
+      // Bound the distance to cover even when refreshes fail and the last picture grows old.
+      nearTerm = age >= 0 && age <= RADAR_AGE;
     // With the online map, wind and temperature come from a forecast grid over the view, the
     // AQI from one of the air (see loadGrid).
     // A small map playing the forecast's hours takes its precipitation too.
@@ -1468,6 +1532,7 @@ export class MapViews {
         live: Boolean(gl),
         animate,
         preview,
+        nearTerm,
         rainHours,
         size: [Math.round(width), Math.round(height), pixelRatio],
         locale: [card.update?.ctx.locale, card.update?.ctx.timeZone, card.update?.ctx.hour12],
@@ -1481,6 +1546,11 @@ export class MapViews {
     // Hours arrive as new snapshots within the same grid. Keeping only its location and request
     // time in the cache would leave the live renderer bound to the first hour for the whole loop.
     if (was?.key === key && was.hours === grid?.hours) return;
+    const hours = hoursLoop && grid?.hours ? hoursFromNow(grid.hours, Date.now()) : [];
+    if (was?.key === key && hours.length && this.radarPreviews.get(view)?.setHours?.(hours)) {
+      was.hours = grid?.hours;
+      return;
+    }
     // Only the wind across the map is new: the streaks carry on with it as they are.
     const flowing = this.windMaps.find(
       ({ canvas }) => canvas.isConnected && canvas.closest('.map-pan:not(.map-old)')?.parentElement === view,
@@ -1532,8 +1602,7 @@ export class MapViews {
     if (still) this.lastStill = still;
     // A small map's one frame, painted into a canvas.
     const held = large ? null : view.querySelector<HTMLCanvasElement>('canvas.radar-layer.frame[data-on]'),
-      newest = frames[this.radarFrame],
-      { paint, tilesOf, size } = radarPainter(centre, width, height, look);
+      { paint, tilesOf, moving } = radarPainter(centre, width, height, look);
     // Only the radar has a later frame: the small map stays as it is, and that comes in over it.
     if (same && held && newest && !preview) {
       crossRadar(held, this.radarFrame, canvas => paint(canvas, newest));
@@ -1609,91 +1678,74 @@ export class MapViews {
     redrawMap(view, markup, large);
     if (large) this.setPin(view, this.pin);
     // The frame it had carries over, as long as it is the frame and place it is now.
-    const frameCanvas = large ? null : view.querySelector('canvas.radar-layer.frame'),
-      hours = hoursLoop && grid?.hours ? hoursFromNow(grid.hours, Date.now()) : [],
-      // The radar frame before the latest, to see how far the rain moves in a step.
-      previous = frames[this.radarFrame - 1];
-    let drift: Promise<Drift> | undefined, observed: Promise<boolean> | undefined;
+    const frameCanvas = large ? null : view.querySelector('canvas.radar-layer.frame');
     if (frameCanvas instanceof HTMLCanvasElement && newest) {
-      if (preview)
-        this.radarPreviews.set(
-          view,
-          // Never before now: the radar's latest frame carried on by the rain's drift while it falls
-          // or is due within the hour, or else the forecast's hours, each drawn as a field over the
-          // map rather than in the radar's own layer, which then stays hidden.
-          new RadarPreview<TileFrame>(
-            hours.length > 0 ? null : frameCanvas,
-            hours.length > 0
-              ? hours
-              : radarLoop
-                ? [
-                    newest,
-                    ...Array.from(
-                      { length: Math.ceil((Date.now() + AHEAD.reach - newest.time) / AHEAD.step) },
-                      (_, step) => ({
-                        time: newest.time + (step + 1) * AHEAD.step,
-                        ahead: step + 1,
-                      }),
-                    ),
-                  ]
-                : [newest],
-            hours.length > 0 ? FORECAST_LABEL_STEP : RADAR_LABEL_STEP,
-            (canvas, frame, signal) => {
-              // An hour of the forecast is drawn as the playhead nears it (see below).
-              if ('field' in frame) return Promise.resolve(true);
-              // The five or six future positions all come from the same observation mosaic.
-              observed ??= paint(frameCanvas, newest, signal);
-              if (!('ahead' in frame)) return observed;
-              if (!drift) {
-                const before = document.createElement('canvas');
-                drift = previous
-                  ? Promise.all([observed, paint(before, previous, signal)]).then(([a, b]) =>
-                      a && b && !signal.aborted ? measureDrift(before, frameCanvas) : STILL,
-                    )
-                  : Promise.resolve(STILL);
-              }
-              return Promise.all([observed, drift]).then(([painted, moved]) => {
-                if (!painted || signal.aborted) return false;
-                size(canvas);
-                canvas.getContext('2d')?.drawImage(frameCanvas, moved.x * frame.ahead, moved.y * frame.ahead);
-                return true;
-              });
-            },
-            () =>
-              Boolean(
-                card.isConnected &&
-                  (card.visible || Boolean(view.closest('dialog[open]'))) &&
-                  !document.hidden &&
-                  view.isConnected &&
-                  card.config &&
-                  this.previews(card.config),
-              ),
-            view.querySelector<HTMLElement>('.map-when'),
-            (canvas, frame) => {
-              if ('field' in frame) {
-                canvas.className = 'map-field map-hour';
-                canvas.dataset['kind'] = 'precipitation';
-                canvas.dataset['peak'] = String(HOUR_PEAK);
-                frameCanvas.parentElement?.after(canvas);
-              } else {
-                canvas.className = 'radar-layer frame';
-                frameCanvas.before(canvas);
-              }
-            },
-            hours.length && same ? oldPreview : undefined,
-            frame => ('field' in frame ? frame.field : frame),
-            // The forecast's hours are drawn from fields in hand, each in a millisecond or two, so
-            // only those about to show are kept as pictures.
-            hours.length > 0
-              ? (canvas, frame) => {
-                  if ('field' in frame)
-                    drawField(canvas, frame.field, { ...centre, width, height, pixelRatio }, PRECIPITATION);
-                }
-              : undefined,
-          ),
-        );
-      else if (held?.dataset['tiles'] === tilesOf(newest)) frameCanvas.replaceWith(held);
-      else void paint(frameCanvas, newest);
+      if (preview) {
+        const active = () =>
+            Boolean(
+              card.isConnected &&
+                !this.fullMap &&
+                (card.visible || view.closest('dialog[open]')) &&
+                !document.hidden &&
+                view.isConnected &&
+                card.config &&
+                this.previews(card.config),
+            ),
+          label = view.querySelector<HTMLElement>('.map-when'),
+          camera = { ...centre, width, height, pixelRatio };
+        if (nearTerm) {
+          const steps = Math.ceil((age + AHEAD) / RADAR_STEP),
+            drift = () =>
+              driftPreview(
+                frameCanvas,
+                newest.time,
+                RADAR_STEP,
+                steps,
+                signal => moving(frameCanvas, newest, previous, steps, signal),
+                active,
+                label,
+              );
+          this.radarPreviews.set(
+            view,
+            ahead.length
+              ? modelPreview(frameCanvas, camera, { radar: [newest, ...ahead] }, active, label, drift)
+              : drift(),
+          );
+        } else {
+          const kept = hours.length && same && oldPreview instanceof RadarPreview ? oldPreview : undefined,
+            fallback = (available: HourFrame[]) =>
+              new RadarPreview<TileFrame>(
+                available.length ? null : frameCanvas,
+                available.length ? available : [newest],
+                available.length ? FORECAST_LABEL_STEP : RADAR_LABEL_STEP,
+                (canvas, frame, signal) => ('field' in frame ? Promise.resolve(true) : paint(canvas, frame, signal)),
+                active,
+                label,
+                canvas => {
+                  canvas.className = 'map-field map-hour';
+                  canvas.dataset['kind'] = 'precipitation';
+                  canvas.dataset['peak'] = String(HOUR_PEAK);
+                  frameCanvas.parentElement?.after(canvas);
+                },
+                kept,
+                frame => ('field' in frame ? frame.field : frame),
+                // Draw the forecast's hours as the playhead nears them.
+                available.length
+                  ? (canvas, frame) => {
+                      if ('field' in frame) drawField(canvas, frame.field, camera, PRECIPITATION);
+                    }
+                  : undefined,
+              );
+          this.radarPreviews.set(
+            view,
+            hours.length > 1 ? modelPreview(frameCanvas, camera, { hours }, active, label, fallback) : fallback(hours),
+          );
+        }
+      } else if (held?.dataset['tiles'] === tilesOf(newest)) {
+        held.style.removeProperty('transition');
+        held.style.removeProperty('opacity');
+        frameCanvas.replaceWith(held);
+      } else void paint(frameCanvas, newest);
     }
     const painted = view.querySelector('.map-field'),
       coverage = view.querySelector<HTMLCanvasElement>('.map-coverage') ?? undefined;
@@ -1778,13 +1830,16 @@ export class MapViews {
     return this.nearby.get(view);
   }
   // Fills each map view for its kind (see mapView): dark base tiles; for precipitation, the radar,
-  // a layer per frame on the large map for its timeline and on the card while its preview plays;
-  // otherwise the latest observation; any configured overlay; a wash of the temperature or AQI
+  // a layer per frame on the large map for its timeline and one observation on the small map;
+  // any configured overlay; a wash of the temperature or AQI
   // colour; streaks with the wind at each place (see drawWindMap); and a reading badge on home.
   draw() {
     const { card } = this,
       config = card.config;
     if (!config) return;
+    // Keep the loaded tile ready to resume, but leave the GPU to the full-screen map.
+    const large = this.largeView();
+    this.fullMap = Boolean(large?.closest('dialog[data-full]'));
     for (const view of this.nearby.keys()) {
       if (card.root.contains(view)) continue;
       this.mapVisibility?.unobserve(view);
@@ -1797,7 +1852,7 @@ export class MapViews {
         this.drawn.delete(view);
       } else preview.update();
     void this.loadRadar(Date.now());
-    if (!this.largeView() || config.map !== 'rainviewer' || config.map_tile_url) this.stopGl();
+    if (!large || config.map !== 'rainviewer' || config.map_tile_url) this.stopGl();
     if (!card.isConnected || !this.inSight()) {
       this.releaseGrids();
       this.playTimeline(false);

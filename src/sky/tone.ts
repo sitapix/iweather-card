@@ -47,6 +47,38 @@ export function exposure(sun: Light, fill: Light, ambient: Light, sunIntensity: 
   return 1 + (scale - 1) * Math.min(1, strength);
 }
 
+// By night a cloud's shade is seen no darker than the sky behind it: the lights' own strengths there
+// leave an overcast's lid black against a sky that is itself only dim. So its ambient light gains
+// light of that sky's colour until the shade is `over` times as light as the sky, and is never
+// lessened. Through dusk a lid may still be the darker, as a day's rain cloud is: with the sun
+// `dusk[0]` degrees up its shade is held to `under` of the sky's light, and from `dusk[1]` on to
+// `over`. `whole` is how much of the light a whole cloud shows: a thin deck's is drawn fainter.
+export const NIGHT_CLOUD = { under: 0.6, over: 1, dusk: [6, -6] } as const;
+export function nightShade(
+  [red, green, blue, intensity]: Light,
+  sky: readonly [red: number, green: number, blue: number],
+  elevation: number,
+  whole = 1,
+): [number, number, number, number] {
+  const same: [number, number, number, number] = [red, green, blue, intensity],
+    behind = seen([...sky, 1]);
+  if (elevation >= NIGHT_CLOUD.dusk[0] || whole <= 0 || behind <= 0) return same;
+  const night = share(NIGHT_CLOUD.dusk[0] - elevation, 0, NIGHT_CLOUD.dusk[0] - NIGHT_CLOUD.dusk[1]),
+    level = behind * (NIGHT_CLOUD.under + (NIGHT_CLOUD.over - NIGHT_CLOUD.under) * night),
+    short = level - seen(same) / whole;
+  if (short <= 0) return same;
+  // That much of the sky's own colour, as the deck draws it.
+  const more = (short / behind) * whole;
+  return intensity > 0
+    ? [
+        red + (sky[0] * more) / intensity,
+        green + (sky[1] * more) / intensity,
+        blue + (sky[2] * more) / intensity,
+        intensity,
+      ]
+    : [sky[0], sky[1], sky[2], more];
+}
+
 // One colour of the summed light, rolled off toward full past the knee.
 export function toned(light: number, strength: number): number {
   if (strength <= 0 || light <= KNEE) return light;

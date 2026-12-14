@@ -2,6 +2,7 @@ import type { MapLayerKind } from '../card/config.ts';
 import { glyphs } from '../cards/shared/glyphs.ts';
 import type { TileContext } from '../cards/shared/context.ts';
 import { finite } from '../lib/values.ts';
+import { bearingDegrees } from '../lib/compass.ts';
 import { UNITS, convertUnit } from '../weather/units.ts';
 import { mapKind } from './sources.ts';
 import { airBand, airGlyphFor, airIsSignificant, airNow } from '../cards/air-quality/rules.ts';
@@ -121,7 +122,7 @@ export function mapView(
       kind,
       badge: finite(badge) ? String(Math.round(badge)) : '',
       tint,
-      bearing: finite(attrs.wind_bearing) ? String(attrs.wind_bearing) : '',
+      bearing: String(bearingDegrees(attrs.wind_bearing) ?? ''),
       speed: finite(attrs.wind_speed) ? String(attrs.wind_speed) : '',
       unit: attrs.wind_speed_unit ?? '',
       low: finite(today?.low) ? String(today.low) : '',

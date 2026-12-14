@@ -14,9 +14,9 @@ const HOST = 'https://mesonet.agron.iastate.edu',
   // IEM normally completes a run about two hours after initialization. An old run or radar
   // observation must not silently become a current next-hour forecast.
   MAX_AGE = 6 * HOUR,
-  RADAR_AGE = 30 * MINUTE,
   STAMP_LENGTH = 12,
   LEAD_DIGITS = 4;
+export const RADAR_AGE = 30 * MINUTE;
 export const HRRR_CREDIT = 'NOAA HRRR · Iowa Environmental Mesonet';
 // Extent of IEM's 0.02-degree raster (its world file), within HRRR's native model domain.
 export const HRRR_BOUNDS = { north: 50, south: 23.2, west: -126, east: -65 } as const;

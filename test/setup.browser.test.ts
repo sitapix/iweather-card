@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from 'vitest';
+import { normalizeConfig } from '../src/card/config.ts';
 import type { FormSchemaItem, HomeAssistant } from '../src/card/home-assistant.ts';
 import { isRecord } from '../src/lib/values.ts';
 
@@ -93,7 +94,8 @@ test('pending typed values are kept by a preset and included when undoing it', a
   if (!(form instanceof SetupForm)) throw new Error('Missing form');
   form.change({ name: 'Garden' });
   click('[data-preset="forecast"]');
-  expect(sent.at(-1)).toMatchObject({ name: 'Garden', weather_layout: 'expanded' });
+  // The editor omits default settings. Check the layout the saved card will actually use.
+  expect(normalizeConfig(sent.at(-1))).toMatchObject({ name: 'Garden', weather_layout: 'expanded', forecast_days: 5 });
   click('.quick-result button');
   expect(sent.at(-1)).toEqual({ ...saved, name: 'Garden' });
   await new Promise(resolve => setTimeout(resolve, 450));

@@ -1,4 +1,4 @@
-import { QUARTER_TURN, HALF_TURN, FULL_TURN } from '../../lib/compass.ts';
+import { bearingDegrees, QUARTER_TURN, HALF_TURN, FULL_TURN } from '../../lib/compass.ts';
 import type { TileContext } from '../shared/context.ts';
 import { finite } from '../../lib/values.ts';
 import { addedLight, FILL } from '../shared/light.ts';
@@ -27,10 +27,11 @@ const WIND_ARROW =
   '<path d="M49.02 23.86V5.78H50.98V23.86Z"/><circle cx="50" cy="5.78" r="4.42"/><path class="head" d="M49.02 76.14V88.7L44.92 86.5L50 98.37L55.08 86.5L50.98 88.7V76.14Z"/>';
 
 export function windTile(ctx: TileContext): string | null {
-  const { wind_speed: speed, wind_bearing: bearing, wind_speed_unit: unit } = ctx.attrs;
+  const { wind_speed: speed, wind_bearing: reported, wind_speed_unit: unit } = ctx.attrs;
   if (!finite(speed)) return null;
   const gust = ctx.attrs.wind_gust_speed;
-  const direction = bearingPoint(bearing);
+  const bearing = bearingDegrees(reported),
+    direction = bearingPoint(bearing ?? reported);
   // The dial: a dense ring of fine ticks, parted where the cardinal letters sit on it, with a
   // bolder tick every 30°: two evenly between each pair of letters.
   const ticks = Array.from({ length: DIAL.ticks }, (_, i) => {
@@ -61,7 +62,7 @@ export function windTile(ctx: TileContext): string | null {
     [say('Wind'), `${ctx.fmt(speed)} <small>${esc(unit ?? '')}</small>`],
   ];
   if (finite(gust)) facts.push([say('Gusts'), `${ctx.fmt(gust)} <small>${esc(unit ?? '')}</small>`]);
-  if (finite(bearing)) facts.push([say('Direction'), `${Math.round(bearing)}° ${esc(direction)}`]);
+  if (direction) facts.push([say('Direction'), (finite(reported) ? `${Math.round(reported)}° ` : '') + esc(direction)]);
   return `${header(glyphs.wind, say('Wind'))}${factList(`${ctx.id}-wind`, facts)}<div class="compass">${dial.lifts}<svg class="dial" aria-hidden="true">${dial.marks}</svg>
         <svg class="needle" viewBox="0 0 100 100" aria-hidden="true">${arrow}</svg>
         <span class="speed"><b>${ctx.fmt(speed)}</b><small>${esc(unit ?? '')}</small></span></div>

@@ -17,6 +17,8 @@ const UV_LEVELS: readonly (readonly [below: number, level: string])[] = [
   [Infinity, UV_TOP_LEVEL],
 ];
 export const uvLevel = (value: number): string => say(UV_LEVELS.find(([limit]) => value < limit)?.[1] ?? UV_TOP_LEVEL);
+// Use the same whole index as the tile, chart labels and headline for every time window.
+export const moderateOrHigher = (value: number) => Math.round(value) >= UV.moderate;
 // The hours left today that have a UV index.
 const laterToday = (hourly: readonly ForecastEntry[], now: number, timeZone: string | undefined) => {
   const today = dateKey(now, timeZone);
@@ -39,7 +41,7 @@ export function uvAdvice(
   // today, from the first high hour to the next low one, or at it when none follows; else
   // low for the rest of the day.
   const ahead = laterToday(hourly, now, timeZone),
-    high = (uv: number) => uv >= UV.moderate,
+    high = moderateOrHigher,
     morning = beforeNoon(now, timeZone),
     at = (time: number) => clock(time, ctx, false);
   if (high(value)) {
@@ -51,6 +53,7 @@ export function uvAdvice(
         : say('Use sun protection for the rest of the day.');
   }
   const start = ahead.find(entry => high(entry.uv_index));
+  if (!ahead.length) return say('Low levels currently.');
   if (!start) return morning ? say('Low levels all day.') : say('Low for the rest of the day.');
   const end = ahead.find(entry => entry.time > start.time && !high(entry.uv_index));
   return end
@@ -66,12 +69,13 @@ export function uvSummary(
   now: number,
   timeZone: string | undefined,
 ): string {
-  const later = laterToday(hourly, now, timeZone),
-    rises = later.some(entry => entry.uv_index >= UV.moderate);
-  if (value < UV.moderate && !rises)
+  const shown = Math.round(value),
+    later = laterToday(hourly, now, timeZone),
+    rises = later.some(entry => moderateOrHigher(entry.uv_index));
+  if (shown < UV.moderate && later.length && !rises)
     return beforeNoon(now, timeZone) ? say('Low levels all day.') : say('Low for the rest of the day.');
-  if (value >= UV.veryHigh) return say('Sun protection strongly recommended.');
-  if (value >= UV.moderate) return say('Sun protection recommended.');
+  if (shown >= UV.veryHigh) return say('Sun protection strongly recommended.');
+  if (shown >= UV.moderate) return say('Sun protection recommended.');
   return say('Low levels currently.');
 }
 // Whether it is still morning where the card is.

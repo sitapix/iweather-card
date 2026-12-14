@@ -1,4 +1,4 @@
-import { HORIZON, bounced, exposure, horizon, paled, toneStrength } from './tone.ts';
+import { HORIZON, bounced, exposure, horizon, nightShade, paled, toneStrength } from './tone.ts';
 import {
   BOLT_POINTS,
   cloudFlash,
@@ -848,6 +848,8 @@ export class WeatherScene {
     // A light as bright as it draws on a whole cloud: a deck's opacity is its alpha squared, and the
     // light is drawn over it.
     const lit = ([r, g, b, intensity]: Tint, alpha: number): Tint => [r, g, b, intensity / (alpha * alpha)];
+    // The sky the clouds stand against, at its middle.
+    const behind = rgb(this.background.colors[1]);
     const tint = (index: number, lighting: boolean): Tints => {
       const color = rgb(L.clouds[index] ?? '#ffffff'),
         alpha = L.cloudAlpha[index] ?? 1,
@@ -866,11 +868,17 @@ export class WeatherScene {
           L.fill,
           lighting ? (L.fillIntensity - Math.max(0, L.fillIntensity - L.sunIntensity * HORIZON.fill) * tone) / 1000 : 0,
         ),
-        ambient = bounced(
+        air = bounced(
           paled(light(lighting ? L.ambient : '#ffffff', lighting ? L.ambientIntensity : 1), tone),
           sun,
           tone,
         ),
+        // By night no cloud's shade is darker than the sky behind it (see nightShade). A storm's lid
+        // is raised by its own rule, below.
+        ambient =
+          lighting && !(index === BLANKET_TINT && thundery)
+            ? nightShade(air, behind, preset.elevation, alpha * alpha)
+            : air,
         // The three scaled together, so the deck's own light and shade stay as they are (see tone.ts).
         // A storm's lid is seen about as light as its own colour whatever the hour: its lights are
         // raised together until a typical part of it is.
