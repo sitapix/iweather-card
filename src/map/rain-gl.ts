@@ -434,18 +434,19 @@ export class RainLayer {
   }
   // Before the map is drawn: the textures made ready, for which this may draw into them.
   prerender(gl: WebGL2RenderingContext) {
-    if (this.gpu === null || (!this.gpu && !this.grid.length && !this.radar.length)) return;
+    if (this.gpu === null || (!this.gpu && !this.grid.length && !this.radar.length)) return false;
     if (this.gpu?.gl !== gl) {
       this.gpu = setUp(gl);
       this.mosaics.clear();
       this.gridDrawn = [];
     }
     const { gpu } = this;
-    if (!gpu) return;
+    if (!gpu) return false;
     for (const texture of this.dropped) gl.deleteTexture(texture);
     this.dropped = [];
     if (this.grid !== this.gridDrawn) this.makeGrid(gpu);
     if (this.radar.length) this.makeRadar(gpu);
+    return true;
   }
   render(gl: WebGL2RenderingContext, input: DrawInput) {
     const { gpu } = this;

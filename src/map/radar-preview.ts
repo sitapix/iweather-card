@@ -1,15 +1,17 @@
 import { HOUR, MINUTE, SECOND } from '../lib/time.ts';
 import { say, sayCount } from '../weather/words.ts';
+import type { Drift } from './radar-drift.ts';
 
 // The small map's precipitation plays by itself, from now on and never before it: the radar's next
 // fifty minutes while precipitation is falling or due within the hour, or else the forecast's hours
 // (see the map's views).
 // A playhead runs through their times, holding at the start for NOW_HOLD, then crossing one gap
-// between pictures every FRAME_TIME, and round again. The two pictures either side of it blend by how
-// far it is between them, so the rain moves on all the while; each is painted once.
-const FRAME_TIME = SECOND / 2,
+// between pictures every FRAME_TIME, and round again. Only distinct forecasts need a blend.
+export const FRAME_TIME = SECOND / 2,
   NOW_HOLD = SECOND / 2,
-  TICK = SECOND / 30;
+  RADAR_STEP = 10 * MINUTE,
+  AHEAD = 50 * MINUTE;
+const TICK = SECOND / 30;
 // The corner says where the playhead is from now, to `step` (5 minutes for the radar, an hour for
 // the forecast): "Now", then "In 25 minutes" or "In 3 hours".
 export const RADAR_LABEL_STEP = 5 * MINUTE,
@@ -20,6 +22,72 @@ export function radarWhen(time: number, now: number, step: number): string {
   if (ahead < HOUR) return say('In {minutes} minutes', { minutes: Math.round(ahead / MINUTE) });
   return sayCount('In {count} hour', 'In {count} hours', Math.round(ahead / HOUR));
 }
+
+// The observation moves continuously as a single picture. Only the label needs a timer, and it
+// reads the animation's own clock so a delayed tick can't put the words out of step with the map.
+export function driftPreview(
+  canvas: HTMLCanvasElement,
+  time: number,
+  step: number,
+  steps: number,
+  prepare: (signal: AbortSignal) => Promise<Drift | undefined>,
+  active: () => boolean,
+  label: HTMLElement | null,
+) {
+  const asked = new AbortController(),
+    duration = NOW_HOLD + steps * FRAME_TIME;
+  let travel: Drift | undefined,
+    motion: Animation | undefined,
+    timer = 0;
+  canvas.style.transition = 'none';
+  canvas.toggleAttribute('data-on', true);
+  const show = (elapsed: number) => {
+    if (!label) return;
+    const along = Math.max(0, elapsed - NOW_HOLD) / FRAME_TIME,
+      said = radarWhen(time + along * step, Date.now(), RADAR_LABEL_STEP);
+    if (label.textContent !== said) label.textContent = said;
+  };
+  const reset = () => {
+    window.clearInterval(timer);
+    motion?.cancel();
+    motion = undefined;
+    show(0);
+  };
+  const update = () => {
+    if (!travel || asked.signal.aborted) return;
+    if (!active()) {
+      reset();
+      return;
+    }
+    if (motion) return;
+    const start = 'translate(0px, 0px)';
+    motion = canvas.animate(
+      [
+        { transform: start },
+        { transform: start, offset: NOW_HOLD / duration },
+        { transform: `translate(${travel.x}px, ${travel.y}px)` },
+      ],
+      { duration, iterations: Infinity, easing: 'linear' },
+    );
+    timer = window.setInterval(() => {
+      if (!active()) reset();
+      else show(Number(motion?.currentTime ?? 0) % duration);
+    }, TICK);
+  };
+  show(0);
+  void prepare(asked.signal).then(distance => {
+    travel = distance;
+    update();
+  });
+  return {
+    update,
+    stop() {
+      asked.abort();
+      reset();
+    },
+  };
+}
+
 // A picture in the loop, at its time: a radar frame, or an hour of the forecast's precipitation.
 export interface PreviewFrame {
   time: number;

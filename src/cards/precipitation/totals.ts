@@ -75,9 +75,15 @@ export function lastDayFall(ctx: Pick<TileContext, 'lastDay' | 'pastHours' | 'no
   const hours = ctx.pastHours.filter(entry => entry.time + HOUR > ctx.now - DAY);
   return (hours[0]?.time ?? Infinity) <= ctx.now + HOUR - DAY ? fallOf(hours) : null;
 }
-// What the next 24 hours bring, from the hour under way.
+// Each amount covers a whole hour. If the current hour is included, the window also
+// ends on that hour's boundary tomorrow, even for a forecast offset from the clock.
+export function upcomingHours(hours: readonly TimedEntry[], now: number) {
+  const current = hours.findLast(entry => entry.time <= now && entry.time + HOUR > now),
+    end = (current?.time ?? now) + DAY;
+  return hours.filter(entry => entry.time + HOUR > now && entry.time < end);
+}
 export const nextDay = (ctx: Pick<TileContext, 'now'> & { hourly: readonly ForecastEntry[] }) =>
-  forecasts(ctx.hourly).filter(entry => entry.time + HOUR > ctx.now && entry.time < ctx.now + DAY);
+  upcomingHours(forecasts(ctx.hourly), ctx.now);
 // A day after today by name: within the week ahead by its short weekday ("Fri"), a later one by
 // its date ("Nov 6").
 const WEEK_AHEAD = 6.5 * DAY;

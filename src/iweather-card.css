@@ -479,8 +479,8 @@
 .weather[data-layout=page] .tile:is([data-tile=wind],[data-tile=air_quality]) p{color:#fff}.weather[data-layout=page] .tile[data-tile=air_quality] p{line-height:17.5px}
 .weather[data-layout=page] .tile[data-tile=sun] .tile-content{padding-inline:12.5px}.weather[data-layout=page] .tile[data-tile=sun] header{margin-left:-5px}.weather[data-layout=page] .sun-path{margin-inline:-12.5px}
 .weather[data-layout=page] :is(.tile.tile,.next-hour.next-hour):before,.weather[data-layout=page] .glass.glass:before{border:.625px solid #ffffff0d}
-/* The one-cell wind and moon tiles end on one line, the moon's centred under it. */
-.weather[data-layout=page] .tile:is([data-tile=wind],[data-tile=moon]) p{margin-top:6px;white-space:nowrap}.weather[data-layout=page] .tile[data-tile=moon] p{text-align:center}
+/* Let a long translation take a second line above the foot of the dial or moon. */
+.weather[data-layout=page] .tile:is([data-tile=wind],[data-tile=moon]) p{margin-top:6px;flex-shrink:0}.weather[data-layout=page] .tile[data-tile=moon] p{text-align:center}
 .weather[data-layout=page] .compass .speed b{font-size:18.75px;font-weight:700}.weather[data-layout=page] .compass .speed small{margin-top:0;font-size:13.75px;font-weight:400}
 .weather[data-layout=page] .gauge>:is(.ring,.lift){width:min(100cqw,100cqh,120px);height:min(100cqw,100cqh,120px)}.weather[data-layout=page] .gauge>span{margin-top:-5px}.weather[data-layout=page] .gauge b{font-size:18.75px;font-weight:700}.weather[data-layout=page] .gauge small{margin-top:3px;font-size:13.75px;font-weight:400}.weather[data-layout=page] .gauge .ends{font-size:13.75px;font-weight:400}
 /* A tile under 190px across leaves out its side notes; its detail sheet still has them. */
@@ -490,7 +490,9 @@
    them. The dot runs between the bar's rounded ends, never past them: at --p of the way from
    one end's centre to the other's. */
 .scale{position:relative;display:block;height:5px;margin:12px 0 10px}
-.weather[data-layout=page] .tile[data-tile=uv] .scale{margin-top:18px}.weather[data-layout=page] .tile[data-tile=air_quality] .scale{margin-top:19.35px}
+/* Let the space above and below the UV scale give way to the forecast text first. */
+.weather[data-layout=page] .tile[data-tile=uv] .scale{margin-block:auto}.weather[data-layout=page] .tile[data-tile=uv] p{margin-top:0}
+.weather[data-layout=page] .tile[data-tile=air_quality] .scale{margin-top:19.35px}
 .scale:before{content:"";position:absolute;inset:0;border-radius:2.5px;background:var(--scale);-webkit-mask:radial-gradient(circle at calc(2.5px + (100% - 5px) * var(--p,0)) 50%,#0000 3.5px,#000 4px);mask:radial-gradient(circle at calc(2.5px + (100% - 5px) * var(--p,0)) 50%,#0000 3.5px,#000 4px)}
 .scale i{position:absolute;top:50%;left:calc(2.5px + (100% - 5px) * var(--p,0));width:5px;height:5px;border-radius:50%;background:#fff;transform:translate(-50%,-50%)}
 /* The feels-like bar (see feelsBar): "Actual" in semibold grey; a 4-point groove of 8% black,
@@ -967,6 +969,9 @@
 .next-chart g rect{fill:var(--fill)}.next-chart .past{opacity:.3}.next-hour[data-precipitation=snow] .next-chart g rect{fill:#fff}.next-hour[data-precipitation=mixed] .next-chart g rect{fill:#bfe3fb}
 .next-axis{position:relative;flex:none;height:16.25px;margin-top:6px}.next-axis span{position:absolute;font-size:13.75px;font-weight:400;line-height:16.25px;color:rgb(235 235 245/.6);transform:translateX(-5px)}
 .next-axis span:before{content:"";position:absolute;left:5px;top:-6px;width:1.25px;height:3.75px;border-radius:.625px;background:#fff}.next-axis span:first-child{font-weight:700}
+/* Give translated minute labels room by marking every twenty minutes on a narrow chart. */
+.next-axis{container-type:inline-size}
+@container (width < 320px){.next-axis span:nth-child(even){display:none}}
 /* Radar map: tiles laid out in place, frames fading through. In a tile it sits inside the glass,
    which frames it under the header when the page scrolls it away. */
 /* Its layers blend among themselves: a blend reaching the tile would blind the tile's glass. */
@@ -1589,6 +1594,20 @@ canvas.radar-layer.frame{width:100%;height:100%;filter:blur(1px)}.map-still{posi
     .weather[data-layout=page] .compass .speed b{font-size:21px}
     .weather[data-layout=page] .facts dt{font-weight:500}
     .weather[data-layout=page] .tile .moon-disc{height:min(100%,145px)}}}
+/* In a narrow grid keep the caption, including translated text, below the reading.
+   Move the title and its light together when reducing the inset. */
+@container tile (max-width:190px){
+  .weather[data-layout=page] .tile .feels-actual{font-size:clamp(13px,9cqi,16px);line-height:20px;margin-top:-2px;white-space:nowrap}
+  .weather[data-layout=page] .gauge .ends{font-size:12px;padding-inline:4%}
+  .weather[data-layout=page] .feels-bar{margin-bottom:5px}
+  .weather[data-layout=page] .tile:is([data-tile=feels_like],[data-tile=precipitation]) p{padding-right:0}}
+@container tile (width < 180px){
+  .weather[data-layout=page] .tile .tile-content:has(.big){padding:10px 12.5px}
+  .weather[data-layout=page] .tile .tile-content:has(.big) header{zoom:1;top:-.3px;margin:0 0 5px -5px;font-size:6.9cqi}
+  .weather[data-layout=page] .tile .tile-content:has(.big)>.lift{zoom:1;inset:9.7px 7.5px auto}
+  .weather[data-layout=page] .tile .big{font-size:clamp(30px,19cqi,34px);line-height:1.08}
+  .weather[data-layout=page] .panel-body:has(.big) p{font-size:12.5px;line-height:14px;padding-right:0}
+  .weather[data-layout=page] .tile .sun-path{min-height:26px}}
 /* With the toolbar hidden on a phone its menu button is gone, so the page keeps its own, over the
    panels at the bottom corner. */
 .page-menu{display:none}

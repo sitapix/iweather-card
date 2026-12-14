@@ -8,6 +8,7 @@ import { conditionPrecipitation } from '../weather/precipitation.ts';
 import { type RainOutlook, rainOutlook } from '../weather/rain-outlook.ts';
 import type { MapLayerKind } from '../card/config.ts';
 import { NEAR_MINUTES } from '../cards/next-hour/rules.ts';
+import { STILL } from './radar-drift.ts';
 
 // --- Radar map -------------------------------------------------------------
 // Web Mercator tile coordinates (fractional) for a location at a zoom level.
@@ -21,8 +22,10 @@ export function tilePoint(latitude: number, longitude: number, zoom: number): { 
   };
 }
 
+export const TILE_SIZE = 256;
 // The 256-pixel tiles that cover a width × height view centred on the point, each
-// with its offset in the view.
+// with its offset in the view. A moving layer also needs the ground that will enter the
+// view along its path, in the opposite direction to its travel (in tile pixels).
 export interface MapTile {
   x: number;
   y: number;
@@ -37,16 +40,17 @@ export function tileGrid(
   zoom: number,
   width: number,
   height: number,
-  size = 256,
+  size = TILE_SIZE,
+  travel = STILL,
 ): MapTile[] {
   const { x, y } = tilePoint(latitude, longitude, zoom),
     n = 2 ** zoom,
     tiles: MapTile[] = [];
-  const left = x * size - width / 2,
-    top = y * size - height / 2;
-  for (let ty = Math.floor(top / size); ty * size < top + height; ty++) {
+  const left = x * size - width / 2 - Math.max(0, travel.x),
+    top = y * size - height / 2 - Math.max(0, travel.y);
+  for (let ty = Math.floor(top / size); ty * size < top + height + Math.abs(travel.y); ty++) {
     if (ty < 0 || ty >= n) continue;
-    for (let tx = Math.floor(left / size); tx * size < left + width; tx++)
+    for (let tx = Math.floor(left / size); tx * size < left + width + Math.abs(travel.x); tx++)
       tiles.push({
         x: ((tx % n) + n) % n,
         y: ty,

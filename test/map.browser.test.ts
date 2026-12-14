@@ -4,7 +4,7 @@ import type { ForecastSubscription, HomeAssistant } from '../src/card/home-assis
 import type { IWeatherCard } from '../src/iweather-card.ts';
 import type * as MapGl from '../src/map/gl.ts';
 import { type GroundStill, groundStill } from '../src/map/gl.ts';
-import { openingZoom } from '../src/map/sources.ts';
+import { openingZoom, tilePlace } from '../src/map/sources.ts';
 import { bloscStored, bucketListing, hrrrSizes } from './forecast-files.ts';
 
 // The small map on the full layout, over a RainViewer that answers from here and with MapLibre
@@ -183,7 +183,7 @@ test('precipitation plays on the card from now into the forecast, never before n
   await vi.waitFor(() => expect(layers(card)).toHaveLength(1));
   expect(when()).toBe('Now');
   expect(card.maps.largeView()).toBeNull();
-  // The forecast's precipitation for the next 18 hours, over the whole map.
+  // The first two hours arrive, followed by the rest of the run.
   const now = Date.now(),
     field = { north: 85, west: -180, step: 2, rows: 86, cols: 181, values: new Float32Array(86 * 181).fill(2) },
     slots = Array.from({ length: 18 }, (_, i) => now + (i + 1) * 3_600_000);
@@ -193,10 +193,23 @@ test('precipitation plays on the card from now into the forecast, never before n
       at: now,
       bounds: { north: 85, south: -85, west: -180, east: 180 },
       step: 2,
-      hours: { times: slots, fields: [], precipitation: slots.map(() => field), slot: 3_600_000 },
+      hours: { times: slots.slice(0, 2), fields: [], precipitation: [field, field], slot: 3_600_000 },
     },
   ];
   card.maps.draw();
+  const [layer] = layers(card);
+  if (!(layer instanceof HTMLCanvasElement)) throw new Error('No forecast canvas');
+  const gl = layer.getContext('webgl2');
+  expect(gl).toBeTruthy();
+  expect(hours()).toBe(0);
+  const grid = card.maps.winds[0];
+  if (!grid) throw new Error('No forecast grid');
+  grid.hours = { times: slots, fields: [], precipitation: slots.map(() => field), slot: 3_600_000 };
+  card.maps.draw();
+  expect(layers(card)[0]).toBe(layer);
+  await vi.waitFor(() => expect(when()).toBe('In 1 hour'), { timeout: 5000 });
+  // Losing WebGL should leave the canvas fallback able to play the entire updated run.
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
   await vi.waitFor(() => expect(hours()).toBe(12));
   expect(layers(card)).toHaveLength(1);
   const forecasts = [...card.root.querySelectorAll('.map-hour')],
@@ -222,7 +235,8 @@ test('precipitation plays on the card from now into the forecast, never before n
   expect(when()).toBe('');
 
   card.setConfig(config);
-  await vi.waitFor(() => expect(hours()).toBe(12));
+  await vi.waitFor(() => expect(when()).toBe('Now'));
+  expect(hours()).toBe(0);
   card.visible = false;
   card.maps.draw();
   expect(when()).toBe('Now');
@@ -236,33 +250,107 @@ test('precipitation plays on the card from now into the forecast, never before n
 test.each([
   ['falling', 0, 'now'],
   ['due within the hour', 2, 'nextHour'],
-])(
-  'while rain is %s the card plays its latest radar on fifty minutes at the rain’s drift, and no forecast hours',
-  async (_, dry, outlook) => {
-    const pixel = new Blob([Uint8Array.from(atob(PIXEL.split(',')[1] ?? ''), char => char.charCodeAt(0))], {
-      type: 'image/gif',
-    });
-    const fetched = vi.fn((url: string) =>
-      url.includes('radar.invalid') ? Promise.resolve(new Response(pixel)) : answer(url),
-    );
-    vi.stubGlobal('fetch', fetched);
-    const config = { type: 'custom:iweather-card', entity: 'weather.home', weather_layout: 'page', map: 'rainviewer' };
-    raining = true;
-    dryQuarters = dry;
-    const card = placed(hassWith('rainy', 'above_horizon'), config);
-    card.setConfig(config);
-    await vi.waitFor(() => expect(card.update?.ctx.rainOutlook).toBe(outlook));
-    card.maps.draw();
-    // The latest frame and those after it, ten minutes apart, to fifty minutes past now: the stand-in's
-    // latest frame is up to twenty minutes old, so as many as eight.
-    await vi.waitFor(() => expect(layers(card).length).toBeGreaterThanOrEqual(6));
-    expect(layers(card).length).toBeLessThanOrEqual(8);
-    expect(card.root.querySelectorAll('.map-hour')).toHaveLength(0);
-    expect(card.root.querySelector('.map-when')?.textContent).toBe('Now');
-    expect(card.maps.winds.some(grid => grid.source === 'rain')).toBe(false);
-    expect(fetched.mock.calls.some(([url]) => url.includes('mesonet'))).toBe(false);
-  },
-);
+])('while rain is %s the card falls back to drift when the short forecast is unavailable', async (_, dry, outlook) => {
+  const pixel = new Blob([Uint8Array.from(atob(PIXEL.split(',')[1] ?? ''), char => char.charCodeAt(0))], {
+    type: 'image/gif',
+  });
+  const fetched = vi.fn((url: string) =>
+    url.includes('radar.invalid') ? Promise.resolve(new Response(pixel)) : answer(url),
+  );
+  vi.stubGlobal('fetch', fetched);
+  const config = { type: 'custom:iweather-card', entity: 'weather.home', weather_layout: 'page', map: 'rainviewer' };
+  raining = true;
+  dryQuarters = dry;
+  const card = placed(hassWith('rainy', 'above_horizon'), config);
+  card.setConfig(config);
+  await vi.waitFor(() => expect(card.update?.ctx.rainOutlook).toBe(outlook));
+  card.maps.draw();
+  await vi.waitFor(() => expect(layers(card)[0]?.getAnimations()).toHaveLength(1));
+  expect(layers(card)).toHaveLength(1);
+  const duration = Number(layers(card)[0]?.getAnimations()[0]?.effect?.getTiming().duration);
+  // A half second on now and a half second for each ten minutes of travel.
+  expect(duration).toBeGreaterThanOrEqual(3000);
+  expect(duration).toBeLessThanOrEqual(4000);
+  expect(card.root.querySelectorAll('.map-hour')).toHaveLength(0);
+  expect(card.root.querySelector('.map-when')?.textContent).toBe('Now');
+  expect(card.maps.winds.some(grid => grid.source === 'rain')).toBe(false);
+  expect(fetched.mock.calls.some(([url]) => url.includes('refd_1080.json'))).toBe(true);
+});
+
+// A bright snow band over a faint but visible echo everywhere, with home in the middle of
+// one tile. The band moves far enough to bring neighbouring tiles into view during playback.
+async function movingSnow(direction: number, missing = false) {
+  const tile = (dx: number, dy: number) => {
+    const image = new OffscreenCanvas(512, 512),
+      context = image.getContext('2d');
+    if (!context) throw new Error('No radar canvas.');
+    context.fillStyle = '#88ddee';
+    context.fillRect(0, 0, 512, 512);
+    context.fillStyle = '#fff';
+    context.fillRect(232 + dx, 240 + dy, 48, 32);
+    return image.convertToBlob();
+  };
+  const latestTile = await tile(0, 0),
+    earlier = await tile(-40 * direction, 32 * direction),
+    outside = vi.fn();
+  frameEpoch = Date.now() - 5 * MINUTE;
+  raining = true;
+  vi.stubGlobal('fetch', (url: string) => {
+    if (!url.includes('radar.invalid')) return answer(url);
+    if (!url.includes('/512/7/32/47/')) {
+      outside(url);
+      if (missing) return Promise.resolve(new Response(null, { status: 404 }));
+    }
+    return Promise.resolve(new Response(url.includes(newest()) ? latestTile : earlier));
+  });
+  const card = placed(hassWith('snowy', 'below_horizon', DARK, tilePlace(32.5, 47.5, 7)), {
+    map_precipitation_animation: true,
+  });
+  await vi.waitFor(() => expect(card.update?.ctx.rainOutlook).toBe('now'));
+  await vi.waitFor(() => expect(outside).toHaveBeenCalled());
+  return card;
+}
+
+test.each([1, -1])('snow travels smoothly on one fully covered layer in direction %i', async direction => {
+  const card = await movingSnow(direction);
+  await vi.waitFor(() => expect(layers(card)[0]?.getAnimations()).toHaveLength(1));
+  const [layer] = layers(card),
+    map = layer?.closest('.radar'),
+    motion = layer?.getAnimations()[0];
+  if (!(layer instanceof HTMLCanvasElement) || !map || !motion) throw new Error('No moving radar.');
+  expect(layers(card)).toHaveLength(1);
+  const pixels = layer.getContext('2d')?.getImageData(0, 0, layer.width, layer.height).data;
+  expect(pixels?.every((value, i) => i % 4 !== 3 || value > 0)).toBe(true);
+  motion.pause();
+  const bounds = map.getBoundingClientRect();
+  for (const ms of [0, 500, 625, 750, 875, 1000, 3499]) {
+    motion.currentTime = ms;
+    const style = getComputedStyle(layer),
+      shift = new DOMMatrix(style.transform),
+      steps = Math.max(0, ms - 500) / 500,
+      box = layer.getBoundingClientRect();
+    expect(shift.e).toBeCloseTo(direction * steps * 20, 2);
+    expect(shift.f).toBeCloseTo(-direction * steps * 16, 2);
+    expect(style.opacity).toBe('1');
+    expect(box.left).toBeLessThan(bounds.left);
+    expect(box.top).toBeLessThan(bounds.top);
+    expect(box.right).toBeGreaterThan(bounds.right);
+    expect(box.bottom).toBeGreaterThan(bounds.bottom);
+  }
+  card.visible = false;
+  card.maps.draw();
+  expect(layer.getAnimations()).toHaveLength(0);
+  expect(card.root.querySelector('.map-when')?.textContent).toBe('Now');
+});
+
+test('a missing tile in the path leaves the current observation still', async () => {
+  const card = await movingSnow(1, true);
+  await pause(800);
+  const [layer] = layers(card);
+  expect(layer?.getAnimations()).toHaveLength(0);
+  expect(layer?.hasAttribute('data-on')).toBe(true);
+  expect(card.root.querySelector('.map-when')?.textContent).toBe('Now');
+});
 
 test('the small map looks as far out as the weather calls for', async () => {
   const dry = await mapped(),

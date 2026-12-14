@@ -1,12 +1,11 @@
 import type { ReadingSpec } from '../../sheets/reading.ts';
 import { glyphs } from '../shared/glyphs.ts';
 import { attributeSeries, mean } from '../../sheets/series.ts';
-import { pressureNumber, pressureTrend, type PressureTrend } from './rules.ts';
+import { pressureNumber, pressureTrend, type PressureTrend, trendInterval } from './rules.ts';
 import { esc } from '../../lib/html.ts';
 import { FILL_STRENGTH, STOP_DIGITS } from '../../sheets/chart.ts';
 import { ceilTo, floorTo, steppedScale } from '../../sheets/scale.ts';
 import { convertUnit, UNITS } from '../../weather/units.ts';
-import { TREND_AHEAD_HOURS } from './rules.ts';
 import { finite } from '../../lib/values.ts';
 import { phrase, say } from '../../weather/words.ts';
 // Pressure barely moves, so its ticks are set by unit and its scale keeps well clear of the readings:
@@ -82,8 +81,8 @@ export const pressureReading: ReadingSpec = {
       reads: (point, ctx, points) => {
         // The same three-hour change as the headline. Near midnight, use the hours ahead
         // until there are enough earlier readings; one reading alone has no known trend.
-        const earlier = points.findLast(item => item.hour <= point.hour - TREND_AHEAD_HOURS),
-          later = points.find(item => item.hour >= point.hour + TREND_AHEAD_HOURS),
+        const earlier = points.findLast(item => trendInterval(point.hour - item.hour)),
+          later = points.find(item => trendInterval(item.hour - point.hour)),
           trend = pressureTrend(point.value, later?.value, ctx.attrs.pressure_unit, earlier?.value);
         return trend
           ? `<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" d="${TREND_PATHS[trend]}"/></svg>`
@@ -114,7 +113,7 @@ export const pressureReading: ReadingSpec = {
         average: at(average),
         low: at(low),
       };
-    const later = current ? points.find(point => point.hour >= current.hour + TREND_AHEAD_HOURS)?.value : undefined,
+    const later = current ? points.find(point => trendInterval(point.hour - current.hour))?.value : undefined,
       earlier = ctx.earlier?.['pressure'];
     const trend = current ? pressureTrend(current.value, later, unit, finite(earlier) ? earlier : undefined) : null;
     return {

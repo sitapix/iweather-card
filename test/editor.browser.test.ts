@@ -364,8 +364,8 @@ test('the form speaks the language of Home Assistant, and English where it has n
   await expect.poll(first).not.toBe('Weather entity');
   const layout = form.schema.find(item => item.name === 'weather_layout'),
     options = layout?.selector && 'select' in layout.selector ? layout.selector.select.options : [];
-  expect(options[0]?.label).not.toBe('Automatic');
-  expect(options[0]?.value).toBe('auto');
+  expect(options.find(option => option.value === 'compact')?.label).toBe('Kompakt');
+  expect(options.find(option => option.value === 'expanded')?.label).toBe('Ausgeklappt');
   editor.hass = { ...hass(2), locale: { language: 'ar' } };
   await expect.poll(first).toBe('Weather entity');
   editor.remove();

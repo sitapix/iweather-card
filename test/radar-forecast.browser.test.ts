@@ -3,6 +3,7 @@ import '../src/iweather-card.ts';
 import type { HomeAssistant } from '../src/card/home-assistant.ts';
 import type * as MapGl from '../src/map/gl.ts';
 import { showRainSlots } from '../src/map/gl.ts';
+import { RainLayer } from '../src/map/rain-gl.ts';
 import { loadRain } from '../src/map/rain-grids.ts';
 import { HOUR, MINUTE } from '../src/lib/time.ts';
 import { forecastLevels, isForecastTile } from '../src/map/radar-forecast.ts';
@@ -107,9 +108,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function openMap() {
+async function mountedCard(animate = false) {
   const card = document.createElement('iweather-card');
-  card.setConfig({ entity: 'weather.home', weather_layout: 'page', map: 'rainviewer', weather_animation: false });
+  card.setConfig({
+    entity: 'weather.home',
+    weather_layout: 'page',
+    map: 'rainviewer',
+    weather_scene: false,
+    weather_animation: animate,
+  });
   card.hass = {
     states: {
       'weather.home': {
@@ -129,10 +136,55 @@ async function openMap() {
   document.body.append(card);
   await vi.waitFor(() => expect(card.root.querySelector('.tile[data-tile=map]')).not.toBeNull());
   await vi.waitFor(() => expect(card.update?.ctx.rainOutlook).toBe('now'));
+  return card;
+}
+async function openMap() {
+  const card = await mountedCard();
   card.root.querySelector<HTMLElement>('.tile[data-tile=map]')?.click();
   await vi.waitFor(() => expect(card.maps.gl).toBeDefined());
   return card;
 }
+
+test('the unopened tile blends the short forecast on one fixed layer and shares its run with the live map', async () => {
+  const positions = vi.spyOn(RainLayer.prototype, 'showAt'),
+    card = await mountedCard(true),
+    view = card.root.querySelector<HTMLElement>('.tile[data-tile=map] .radar');
+  if (!view) throw new Error('No radar tile');
+  await vi.waitFor(() => expect(requests.some(isForecastTile)).toBe(true));
+  expect(card.maps.gl).toBeUndefined();
+  const canvas = view.querySelector<HTMLCanvasElement>('canvas.radar-layer.frame');
+  if (!canvas) throw new Error('No precipitation canvas');
+  expect(canvas.getContext('webgl2')).toBeTruthy();
+  expect(canvas.getAnimations()).toHaveLength(0);
+  expect(getComputedStyle(canvas).filter).toBe('none');
+  await vi.waitFor(() => expect(view.querySelector('.map-when')?.textContent).toMatch(/^In /u));
+  // Now lies five minutes into the first quarter-hour between model frames.
+  expect(positions.mock.calls.some(([at]) => Math.abs(at - (1 + 5 / 15)) < 0.001)).toBe(true);
+  expect(positions.mock.calls.some(([at]) => at >= 1.5 && !Number.isInteger(at))).toBe(true);
+  expect(view.querySelector('canvas.radar-layer.frame')).toBe(canvas);
+  expect(view.querySelectorAll('.map-hour')).toHaveLength(0);
+  expect(card.maps.shortFrames(view).map(frame => frame.time)).toEqual(
+    [135, 150, 165, 180, 195].map(m => run + m * MINUTE),
+  );
+  card.root.querySelector<HTMLElement>('.tile[data-tile=map]')?.click();
+  await vi.waitFor(() => expect(card.maps.gl).toBeDefined());
+  const opened = card.maps.largeView();
+  if (!opened) throw new Error('No map');
+  expect(card.maps.shortFrames(opened)).toEqual(card.maps.shortFrames(view));
+  expect(requests.filter(url => url.includes('refd_1080.json'))).toHaveLength(1);
+});
+
+test('a missing forecast tile falls back to continuous drift on the dashboard', async () => {
+  failTiles = true;
+  const card = await mountedCard(true);
+  await vi.waitFor(() => expect(requests.some(isForecastTile)).toBe(true));
+  await vi.waitFor(() => {
+    const canvas = card.root.querySelector<HTMLCanvasElement>('.tile[data-tile=map] canvas.radar-layer.frame');
+    expect(canvas?.getAnimations()).toHaveLength(1);
+    expect(canvas?.getContext('2d')).toBeTruthy();
+  });
+  expect(card.maps.shortForecast?.data?.run).toBe(run);
+});
 
 test('a real IEM forecast tile decodes without mistaking its palette for RainViewer colors', async () => {
   // Recorded from the documented IEM endpoint, 2026-11-04 02Z run, forecast minute 180.

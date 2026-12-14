@@ -1,6 +1,6 @@
 import { type ChartPoint, attributeSeries } from '../../sheets/series.ts';
 import type { SummaryContext, ReadingSpec } from '../../sheets/reading.ts';
-import { UV, uvLevel, uvSummary } from './rules.ts';
+import { moderateOrHigher, UV, uvLevel, uvSummary } from './rules.ts';
 import { clockOf } from '../../sheets/time.ts';
 import { HOUR } from '../../lib/time.ts';
 import { glyphs } from '../shared/glyphs.ts';
@@ -38,7 +38,7 @@ const ABOUT = [
 // after its last (an hour after it, at the end of the day); reached already once that is past,
 // every hour when none is lower.
 function uvHours(points: readonly ChartPoint[], ctx: SummaryContext, today: boolean): string {
-  const high = (point: ChartPoint) => point.value >= UV.moderate,
+  const high = (point: ChartPoint) => moderateOrHigher(point.value),
     from = points.find(high),
     last = points.findLastIndex(high);
   if (!from) return '';
@@ -87,7 +87,7 @@ export const uvReading: ReadingSpec = {
         ? `${uvSummary(current.value, ctx.hourly, ctx.now, ctx.timeZone)}${uvHours(day, ctx, true)}`
         : over
           ? say('Yesterday, the highest UV index was {index}.', { index: fmt(high) })
-          : high >= UV.moderate
+          : moderateOrHigher(high)
             ? uvHours(day, ctx, false)
             : say('Low levels all day.'),
     };

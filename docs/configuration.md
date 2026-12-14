@@ -265,7 +265,7 @@ The panel appears while precipitation falls or starts within 50 minutes, and its
 
 Use `map_tile_url` for your own base map and `map_layers` for overlays. The built-in map follows your dashboard theme. Wind uses a blue background. Custom tiles keep their own colors.
 
-**On the dashboard**, the RainViewer tile checks for new radar images every five minutes while visible. Change `radar_refresh_minutes` to adjust the interval. When rain or snow is falling or expected within the hour, the tile projects recent radar movement about 50 minutes ahead. Otherwise it can show the next 12 hours of forecast precipitation.
+**On the dashboard**, the RainViewer tile checks for new radar images every five minutes while visible. Change `radar_refresh_minutes` to adjust the interval. When rain or snow is falling or expected within the hour, the tile animates up to 50 minutes ahead. It blends the latest observation into the same short forecast as the open map wherever WebGL and forecast coverage are available. Otherwise it projects recent radar motion, or holds the latest image still if it lacks enough recent radar data. When precipitation is farther away, it can show the next 12 hours of forecast precipitation.
 
 Set `map_precipitation_animation: false` for a still radar image or `map_wind_animation: false` for still wind. Both animations respect `weather_animation` and the device’s reduced-motion setting.
 
@@ -273,7 +273,7 @@ Set `map_precipitation_animation: false` for a still radar image or `map_wind_an
 
 In the contiguous US, the open map’s **1h** view can show up to an hour of NOAA HRRR simulated radar from the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/GIS/model.phtml), free with no account or API key. These are actual model frames at 15-minute intervals, interpolated between their valid times. Look under **Map Data** for the source. The model can place storms differently from the radar observations.
 
-The forecast uses one completed model run, checked every ten minutes while this map is open and visible. Runs older than six hours, observations older than thirty minutes, failed forecast tiles, and views outside the model's coverage leave the timeline on observed radar. This short forecast requires the live map; with custom base tiles or without WebGL, the 1h view shows observations only. The **12h** view continues to use its regional and global precipitation forecasts.
+The animated tile and the open map share one completed model run, checked every ten minutes while either view needs it and is visible. Runs older than six hours, observations older than thirty minutes, failed forecast tiles, and views outside the model's coverage leave the open map's timeline on observed radar. With custom base tiles or without WebGL, the open map’s **1h** view shows observations only. The **12h** view continues to use its regional and global precipitation forecasts.
 
 ## Filling the forecast
 

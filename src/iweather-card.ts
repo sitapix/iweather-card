@@ -731,7 +731,6 @@ export class IWeatherCard extends HTMLElement {
     if (sheet) this.root.adoptedStyleSheets = [sheet];
     if (this.hasAttribute('data-page')) this.measureZoom();
     this._resize = new ResizeObserver(() => {
-      this.fitHero();
       this._geometry = null;
       placeThumb(this.parts);
       this.syncFigures();
@@ -747,18 +746,21 @@ export class IWeatherCard extends HTMLElement {
         this._wide = wide;
         this._windowClass = windowClass;
         this._narrow = narrow;
-        this.render();
+        this.render('resize');
       }
       // Marks drawn across the strip go by where its columns are.
-      if (this.forecastPanel.moved()) this.render();
+      if (this.forecastPanel.moved()) this.render('resize');
       this.pageScroll.layout = null;
       this.pageScroll.sync();
       this.paint();
       this.forecastPanel.fade();
       this.drawMoons();
-      // On the next frame: drawing the maps lays the page out again, and WebKit's grid comes out a
-      // little different each time, which would be a resize in the middle of this one.
-      requestAnimationFrame(() => this.syncEffects());
+      // Fitting the hero across the phone breakpoint changes the observed page height.
+      // Wait until this resize has finished, just as for maps that lay out the grid again.
+      requestAnimationFrame(() => {
+        this.fitHero();
+        this.syncEffects();
+      });
     });
     this._resize.observe(this);
     this._resize.observe(this.parts.content);
@@ -918,7 +920,7 @@ export class IWeatherCard extends HTMLElement {
     }
     parts.retry.textContent = t('retry');
   }
-  render() {
+  render(reason?: 'resize') {
     this._forecastsDue = false;
     const config = this.config;
     if (!config) return;
@@ -985,7 +987,7 @@ export class IWeatherCard extends HTMLElement {
     safely(() => this.forecastPanel.drawDaily(update));
     safely(() => this.forecastPanel.drawHours(update));
     safely(() => this.drawScene(update));
-    this.fitHero();
+    if (reason !== 'resize') this.fitHero();
     safely(() => this.syncFigures());
   }
   // The conditions over the sky, and the rest that follows the entity alone.

@@ -34,6 +34,15 @@ export const pointBearing = (point: string): number | undefined => {
   const index = POINTS.indexOf(point.trim().toUpperCase());
   return index < 0 ? undefined : (index * FULL_TURN) / POINTS.length;
 };
+// Weather entities may report a compass point instead of degrees. A variable or missing
+// direction must not turn into a north arrow.
+export function bearingDegrees(value: number | string | undefined): number | undefined {
+  if (typeof value === 'string') {
+    if (!value.trim()) return undefined;
+    return pointBearing(value) ?? (finite(Number(value)) ? Number(value) : undefined);
+  }
+  return finite(value) ? value : undefined;
+}
 // A bearing as the nearest of the sixteen points; a point an integration gives as it is.
 export const compass16 = (bearing: number | string | undefined): string =>
   finite(bearing) ? nearestPoint(bearing, POINTS) : typeof bearing === 'string' ? bearing : '';

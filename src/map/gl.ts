@@ -181,7 +181,7 @@ export const stillRadarImage = async (url: string, night: boolean, signal: Abort
 };
 // A tile's readings for the large map, a byte a pixel (see radarLevels); none from a tile of
 // another size.
-async function radarReadings(url: string, signal: AbortSignal) {
+export async function radarReadings(url: string, signal: AbortSignal) {
   const forecast = isForecastTile(url),
     image = await radarImage(url, signal, forecast ? RADAR_TILE : undefined);
   if (image.width !== RADAR_TILE || image.height !== RADAR_TILE) throw new Error('Unexpected radar tile size');

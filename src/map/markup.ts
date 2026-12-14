@@ -4,7 +4,8 @@ import { clamp } from '../lib/values.ts';
 import { MAP_LAYER_KINDS, type CardConfig, type MapLayerKind } from '../card/config.ts';
 import { clockFormat } from '../lib/formats.ts';
 import { esc, percent } from '../lib/html.ts';
-import { rainSlot, tileGrid, type MapTile, type RadarFrame } from './sources.ts';
+import { rainSlot, tileGrid, TILE_SIZE, type MapTile, type RadarFrame } from './sources.ts';
+import type { Drift } from './radar-drift.ts';
 import { isForecastTile } from './radar-forecast.ts';
 import { weatherIcon } from '../weather/icons.ts';
 import { airGlyphFor } from '../cards/air-quality/rules.ts';
@@ -59,12 +60,20 @@ const OVERCAST: ReadonlySet<string> = new Set(['cloudy', 'fog']);
 
 // The radar's tiles for a view: its tiles come no deeper than zoom 7, stretched past it by `grow`.
 // With `ring`, the tiles reach that many of their own pixels further out each way.
-export function radarSky(centre: MapCentre, width: number, height: number, ring = 0) {
+export function radarSky(centre: MapCentre, width: number, height: number, ring = 0, travel?: Drift) {
   const zoom = Math.min(Math.round(centre.zoom), MAP_ZOOMS.radar),
     grow = 2 ** (centre.zoom - zoom);
   return {
     grow,
-    tiles: tileGrid(centre.latitude, centre.longitude, zoom, width / grow + 2 * ring, height / grow + 2 * ring),
+    tiles: tileGrid(
+      centre.latitude,
+      centre.longitude,
+      zoom,
+      width / grow + 2 * ring,
+      height / grow + 2 * ring,
+      TILE_SIZE,
+      travel,
+    ),
   };
 }
 // A radar frame's tile, in its own colours.

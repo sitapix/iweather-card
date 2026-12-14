@@ -1,5 +1,53 @@
 import { expect, test } from './card.ts';
 
+test.describe('translated reading tiles', () => {
+  test.use({
+    config: { local_only: true, weather_scene: false },
+    language: 'de',
+    viewport: { width: 390, height: 844 },
+  });
+
+  test('keeps UV and precipitation captions readable on phones', async ({ card }) => {
+    const captions = card.locator('.tile:is([data-tile=uv],[data-tile=precipitation]) p');
+    await expect(captions).toHaveCount(2);
+    await expect(card.locator('.tile[data-tile=uv] p')).toContainText('Sonnenschutz');
+    for (const width of [330, 360, 420]) {
+      await card.evaluate((host, w) => {
+        host.style.width = `${w}px`;
+      }, width);
+      await expect
+        .poll(() =>
+          captions.evaluateAll(nodes =>
+            nodes.map(node =>
+              node.clientHeight > 0 &&
+              node.scrollHeight <= node.clientHeight + 1 &&
+              node.scrollWidth <= node.clientWidth + 1
+                ? 'fits'
+                : node.textContent,
+            ),
+          ),
+        )
+        .toEqual(['fits', 'fits']);
+    }
+  });
+
+  test('refits the current conditions when crossing the phone breakpoint', async ({ card, page }) => {
+    const current = card.locator('.current'),
+      phoneHeight = await current.evaluate(node => node.clientHeight);
+    for (const width of [1024, 390, 1024]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect
+        .poll(() =>
+          current.evaluate((node, phoneHeight) => {
+            const height = Number.parseFloat(getComputedStyle(node).getPropertyValue('--current-height'));
+            return { fitted: height === node.clientHeight, phone: node.clientHeight === phoneHeight };
+          }, phoneHeight),
+        )
+        .toEqual({ fitted: true, phone: width === 390 });
+    }
+  });
+});
+
 for (const [layout, font] of [
   ['page', 'system-ui, sans-serif'],
   ['homeview', 'ui-rounded, system-ui, sans-serif'],

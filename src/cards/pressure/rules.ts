@@ -1,16 +1,14 @@
 import { HOUR } from '../../lib/time.ts';
 import type { TileContext } from '../shared/context.ts';
-import { forecasts } from '../../weather/forecast-items.ts';
 import { finite } from '../../lib/values.ts';
 import { UNITS } from '../../weather/units.ts';
 import { numberFormat } from '../../lib/formats.ts';
-// Trend from the reading three hours ago (history) or the forecast three hours ahead: the
-// first hour at least two and a half hours on.
-export const TREND_AHEAD_HOURS = 2.5;
-const TREND_AHEAD = TREND_AHEAD_HOURS * HOUR;
+// Use the closest hourly reading to three hours away. A gap in the series is not a trend.
+const TREND_HOURS = 3;
+export const trendInterval = (hours: number) => Math.abs(hours - TREND_HOURS) <= 1 / 2;
 export function pressureTrendNow(ctx: Pick<TileContext, 'attrs' | 'hourly' | 'now' | 'earlier'>): PressureTrend | null {
   const value = ctx.attrs.pressure,
-    ahead = forecasts(ctx.hourly).find(entry => entry.time >= ctx.now + TREND_AHEAD && finite(entry.pressure)),
+    ahead = ctx.hourly.find(entry => trendInterval((entry.time - ctx.now) / HOUR) && finite(entry.pressure)),
     earlier = ctx.earlier?.['pressure'];
   return pressureTrend(value, ahead?.pressure, ctx.attrs.pressure_unit, finite(earlier) ? earlier : undefined);
 }
@@ -58,5 +56,7 @@ export function pressureTrend(
   const step = (unit === undefined ? undefined : PRESSURE_STEP[unit]) ?? 1;
   const change = finite(earlier) ? current - earlier : finite(later) ? later - current : null;
   if (!finite(change)) return null;
-  return change >= step ? 'rising' : change <= -step ? 'falling' : 'steady';
+  // Subtracting readings such as 101.3 and 101.2 can land just below the decimal step.
+  if (Math.abs(change) + Math.abs(current) * Number.EPSILON < step) return 'steady';
+  return change > 0 ? 'rising' : 'falling';
 }

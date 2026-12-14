@@ -269,7 +269,9 @@ export const test = base.extend<{
     const faults = await openDashboard(page);
     await page.evaluate(mount, { config, now: NOW, language });
     const card = page.locator('iweather-card');
-    await expect(card.locator('.tile').first()).toBeVisible();
+    // Only the full page has reading tiles. The other layouts open on current conditions.
+    const pageLayout = !('weather_layout' in config) || config.weather_layout === 'page';
+    await expect(card.locator(pageLayout ? '.tile' : '.temperature').first()).toBeVisible();
     await use(card);
     expect(faults).toEqual([]);
   },

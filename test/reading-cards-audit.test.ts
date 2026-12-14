@@ -6,11 +6,15 @@ import { airNow } from '../src/cards/air-quality/rules.ts';
 import { pollutantIds, pollutantIndex, pollutantSensors } from '../src/cards/air-quality/sheet.ts';
 import { statisticsClimate } from '../src/cards/averages/climate.ts';
 import { precipitationTile } from '../src/cards/precipitation/tile.ts';
-import { pressureTrend } from '../src/cards/pressure/rules.ts';
+import { fallOf, nextDay } from '../src/cards/precipitation/totals.ts';
+import { pressureTrend, pressureTrendNow } from '../src/cards/pressure/rules.ts';
 import { pressureTile } from '../src/cards/pressure/tile.ts';
 import type { TileContext } from '../src/cards/shared/context.ts';
 import { tileText } from '../src/cards/shared/tile.ts';
 import { uvAdvice } from '../src/cards/uv/rules.ts';
+import { uvTile } from '../src/cards/uv/tile.ts';
+import { windTile } from '../src/cards/wind/tile.ts';
+import { mapView } from '../src/map/view.ts';
 import { weatherNumber } from '../src/lib/formats.ts';
 import { DAY, HOUR } from '../src/lib/time.ts';
 import { dailyItems, forecasts } from '../src/weather/forecast-items.ts';
@@ -62,6 +66,39 @@ test('a zero pressure without a known unit keeps a finite gauge position', () =>
   assert.match(tile, /class="mark" style="--a:0\.0deg/);
 });
 
+test('pressure trends respect decimal thresholds and never bridge a long forecast gap', () => {
+  assert.equal(pressureTrend(29.91, 29.94, 'inHg', undefined), 'rising');
+  assert.equal(pressureTrend(101.2, undefined, 'kPa', 101.3), 'falling');
+  assert.equal(pressureTrend(29.91, 29.939, 'inHg', undefined), 'steady');
+  const attrs = { pressure: 1010, pressure_unit: 'hPa' };
+  const at = (hours: number) => forecasts([{ datetime: new Date(NOW + hours * HOUR).toISOString(), pressure: 1014 }]);
+  assert.equal(pressureTrendNow(context({ attrs, hourly: at(3) })), 'rising');
+  assert.equal(pressureTrendNow(context({ attrs, hourly: at(18) })), null);
+});
+
+test('the dial and local wind map understand compass points supplied by a weather entity', () => {
+  const wind = (wind_bearing: string) =>
+    context({
+      attrs: { wind_bearing, wind_speed: 15, wind_speed_unit: 'mph' },
+      latitude: 38.63,
+      longitude: -90.2,
+      config: normalizeConfig({ entity: 'weather.home', map: 'local' }),
+    });
+  assert.match(windTile(wind(' ssw ')) ?? '', /rotate\(202\.5 50 50\)/);
+  assert.equal(mapView(wind(' ssw '), 'wind')?.inputs.bearing, '202.5');
+  assert.equal(mapView(wind('N'), 'wind')?.inputs.bearing, '0');
+  assert.equal(mapView(wind('Variable'), 'wind')?.inputs.bearing, '');
+  assert.doesNotMatch(windTile(wind('Variable')) ?? '', /rotate\(/);
+});
+
+test('UV readings just below a threshold keep the same level when opening the tile', () => {
+  const tile = (value: number) => tileText(uvTile(context({ attrs: { uv_index: value } })) ?? '');
+  assert.match(tile(2.4), /2 Low Low levels currently/);
+  assert.match(tile(2.9), /3 Moderate Use sun protection/);
+  assert.match(tile(5.8), /6 High/);
+  assert.match(tile(6), /6 High/);
+});
+
 test('precipitation in the hour underway is included in the next-day tile total', () => {
   const hourly = forecasts([
       { datetime: '2026-11-03T18:00:00Z', precipitation: 3 },
@@ -70,6 +107,29 @@ test('precipitation in the hour underway is included in the next-day tile total'
     ]),
     daily = dailyItems([{ datetime: '2026-11-03T18:00:00Z', precipitation: 5 }], NOW, 'America/Chicago', {});
   assert.match(tileText(precipitationTile(context({ hourly, daily })) ?? ''), /5 mm expected in next 24h/);
+});
+
+test('the tile and sheet count exactly 24 hourly amounts including the hour in progress', () => {
+  const hourly = forecasts(
+    Array.from({ length: 30 }, (_, i) => ({
+      datetime: new Date(NOW - HOUR / 2 + i * HOUR).toISOString(),
+      precipitation: i === 24 ? 17 : 1,
+    })),
+  );
+  const daily = dailyItems([{ datetime: new Date(NOW).toISOString(), precipitation: 1 }], NOW, 'America/Chicago', {});
+  const ctx = context({ hourly, daily });
+  assert.equal(fallOf(nextDay(ctx))?.amount, 24);
+  assert.match(tileText(precipitationTile(ctx) ?? ''), /24 mm expected in next 24h/);
+  assert.equal(fallOf(nextDay({ ...ctx, hourly: hourly.slice(1) }))?.amount, 40);
+});
+
+test('a wet day or a sensor reading alone never produces a dry forecast', () => {
+  const daily = dailyItems([{ datetime: new Date(NOW).toISOString(), precipitation: 4 }], NOW, 'America/Chicago', {});
+  assert.doesNotMatch(tileText(precipitationTile(context({ daily })) ?? ''), /None expected/);
+  const recent = { amount: 4, hours: 6 };
+  const text = tileText(precipitationTile(context({ recent })) ?? '');
+  assert.match(text, /4 mm in last 6h/);
+  assert.doesNotMatch(text, /None expected/);
 });
 
 test('tomorrow remains the next calendar date across both daylight-saving changes', () => {
